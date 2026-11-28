@@ -2328,7 +2328,16 @@ function showInfo(id) {
 
 // ===================== МОДАЛКИ =====================
 let modalLocked = false;
-function openModal(html, locked) { $("mbox").innerHTML = html; $("modal").classList.remove("hidden"); modalLocked = !!locked; }
+function openModal(html, locked) {
+  const box = $("mbox");
+  const wasAdmin = box.classList.contains("admin-box");
+  box.innerHTML = html;
+  const admin = !!box.querySelector(".admin-panel");
+  box.classList.toggle("admin-box", admin);
+  if (admin || wasAdmin) box.scrollTop = 0;
+  $("modal").classList.remove("hidden");
+  modalLocked = !!locked;
+}
 let dailyAfter = false;                                // ежедневный бонус ждёт, пока закроют окно офлайн-дохода
 let vkOfflineFrom = localSaveTime, vkWelcomeReady = false, vkOffline = null;
 function closeModal() {
@@ -3057,59 +3066,35 @@ function questChest() {
 
 // ----- админка (только владелец): кнопка видна, если сервер в hello ответил admin; все данные отдаёт /api/admin, который проверяет ID.
 // Тексты без L(): админка только для владельца, на русском.
-let isAdmin = false, admTab = "stats";
-const ADM_TABS = [["stats", "📊", "Сводка", "Главные цифры: игроки, звёзды, откуда приходят"], ["ret", "📈", "Удержание", "Кто возвращается и на каком уровне бросают"],
-  ["sales", "⭐", "Покупки", "Все оплаты звёздами — тут же можно вернуть"], ["players", "👥", "Игроки", "Найти игрока: подарки, привилегии, сообщение, бан"],
-  ["promo", "🎉", "Акции", "Событие для всех (доход, удача) и подарок всем"], ["mail", "📢", "Рассылка", "Сообщение от бота всем, кто разрешил"],
-  ["cheats", "🧪", "Читы", "Только твой прогресс — чтобы проверять игру"]];
+let isAdmin = false, admTab = "stats", admPeriod = "all", admFunnel = null;
 // раздел-карточка админки: иконка, заголовок, пояснение и содержимое
 const admSec = (ico, title, body, hint = "", cls = "") => `<section class="asec ${cls}"><div class="asec-h"><span>${ico}</span><b>${title}</b></div>${hint ? `<p class="asec-hint">${hint}</p>` : ""}${body}</section>`;
 const admEmpty = s => `<p class="aempty">${s}</p>`;
 let admQ = "";                                         // последний поиск игроков — чтобы вернуться к нему из чужого гаража
 const ITEM_NAME = { starter: "Набор новичка", cash_s: "Пачка денег", blat: "Блатной номер", cash_l: "Чемодан денег", legend: "Легенда", x2: "Доход ×2 навсегда", cos_vip: "👑 Хозяин района", cos_all: "🎨 Всё оформление" };
 COS_PAID().forEach(([k, x]) => { if (x.st) ITEM_NAME["cos_" + k + "_" + x.id] = "🎨 " + x.n; });
-const SRC_COLOR = ["#ffd23f", "#4fc3f7", "#43c76b", "#e0475b", "#b388ff", "#ff9a3c", "#8d99b3", "#f48fb1"];
 const admDate = s => { const d = new Date(s * 1000); return d.toLocaleDateString("ru", { day: "2-digit", month: "2-digit" }) + " " + d.toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" }); };
 const admAgo = s => { const m = Math.floor((Date.now() / 1000 - s) / 60); return m < 2 ? "сейчас" : m < 60 ? m + " мин назад" : m < 1440 ? Math.floor(m / 60) + " ч назад" : Math.floor(m / 1440) + " д назад"; };
 const admBody = h => { const el = $("admBody"); if (el) el.innerHTML = h; };
 const admFail = j => admBody(`<p>❌ ${escapeHTML((j && j.error) || "Сервер не отвечает — попробуй ещё раз")}</p>`);
 function openAdmin(t) {
+  if (!isAdmin) return;
   if (t) admTab = t;
-  const cur = ADM_TABS.find(x => x[0] === admTab) || ADM_TABS[0];
-  openModal(`<div class="admhead"><b>🛠 Админка</b><button class="admx" data-act="closeModal">✕</button></div>
-    <div class="admtabs">${ADM_TABS.map(([k, i, n]) => `<button class="atab ${k === admTab ? "on" : ""}" data-act="admTab" data-t="${k}"><span>${i}</span><small>${n}</small></button>`).join("")}</div>
-    <div class="admnow"><b>${cur[1]} ${cur[2]}</b><small>${cur[3]}</small></div>
-    <div id="admBody" class="adm"><p class="aload">Загружаю…</p></div><button class="btn alt" data-act="closeModal">Закрыть</button>`);
+  openModal(AdminPanel.shell(admTab));
   if (admTab === "cheats") return admBody(admCheatsHTML());
   if (admTab === "mail") return admBody(admMailHTML());
   if (admTab === "players") return admPlayers(admQ);
   if (admTab === "promo") return admPromo();
-  const want = admTab;
-  Platform.admin(want).then(j => { if (admTab !== want) return; !j || !j.ok ? admFail(j) : admBody(want === "stats" ? admStatsHTML(j) : want === "ret" ? admRetHTML(j) : admSalesHTML(j.list)); });
-}
-function admStatsHTML(j) {
-  const p = j.p, s = j.s, kpi = (v, n) => `<div class="kpi"><b>${fmt(v || 0)}</b><small>${n}</small></div>`;
-  // новые игроки по дням (14 дней), столбики разбиты по источникам
-  const srcs = [...new Set(j.days.map(r => r.s))], col = k => SRC_COLOR[srcs.indexOf(k) % SRC_COLOR.length];
-  const days = []; for (let d = j.today - 13; d <= j.today; d++) days.push(d);
-  const per = d => j.days.filter(r => r.d === d), tot = d => per(d).reduce((a, r) => a + r.c, 0), max = Math.max(1, ...days.map(tot));
-  const st = d => (j.stars.find(r => r.d === d) || {}).st || 0;
-  const label = d => new Date(d * 864e5).toLocaleDateString("ru", { day: "numeric", month: "numeric", timeZone: "UTC" });
-  const chart = `<div class="chart">${days.map(d => `<div class="col" title="${label(d)}: ${tot(d)}"><i class="num">${tot(d) || ""}</i><div class="stack" style="height:${tot(d) / max * 100}%">${per(d).map(r => `<span style="flex:${r.c};background:${col(r.s)}"></span>`).join("")}</div><small>${label(d).split(".")[0]}</small>${st(d) ? `<em>⭐${st(d)}</em>` : ""}</div>`).join("")}</div>
-    <div class="legend">${srcs.map(k => `<span><i style="background:${col(k)}"></i>${escapeHTML(k)}</span>`).join("") || "<small>новых игроков за 2 недели нет</small>"}</div>`;
-  const totalSrc = j.src.reduce((a, r) => a + r.c, 0) || 1;
-  const rank = (i, a, b, c = "") => `<div class="arank"><i>${i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</i><span>${a}</span><b>${b}</b>${c ? `<small>${c}</small>` : ""}</div>`;
-  const bar = (name, v, all, c) => `<div class="abar"><div><span>${name}</span><b>${v}</b><small>${Math.round(v / all * 100)}%</small></div><i><em style="width:${v / all * 100}%;background:${c}"></em></i></div>`;
-  return (j.ev ? `<div class="abanner ev">🎉 Идёт событие «${escapeHTML(j.ev.text || "без названия")}»: доход ×${j.ev.inc}, удача ×${j.ev.luck}, до ${admDate(j.ev.until)}</div>` : "")
-    + (j.outbox ? `<div class="abanner">📢 В очереди рассылки ещё ${j.outbox} сообщений</div>` : "")
-    + admSec("👥", "Игроки", `<div class="kpis">${kpi(p.n, "всего")}${kpi(p.fresh, "новых сегодня")}${kpi(p.act, "заходили сегодня")}${kpi(p.act7, "за 7 дней")}${kpi(p.sub, "в канале")}${kpi(p.cw, "получают напоминания")}</div>`)
-    + admSec("⭐", "Звёзды", `<div class="kpis gold">${kpi(s.st, "заработано всего")}${kpi(s.today, "сегодня")}${kpi(s.payers, "платящих игроков")}</div>`)
-    + admSec("📅", "Новые игроки за 2 недели", chart, "Столбик — день, цвет — откуда пришли, ⭐ — звёзды в этот день")
-    + admSec("🧭", "Откуда пришли", j.src.map((r, i) => bar(escapeHTML(r.s), r.c, totalSrc, SRC_COLOR[i % SRC_COLOR.length])).join("") || admEmpty("Пока никого"))
-    + admSec("🛒", "Что покупают", j.items.map((r, i) => rank(i, ITEM_NAME[r.item] || r.item, `${r.c} шт.`, `⭐ ${r.st}`)).join("") || admEmpty("Покупок пока нет"))
-    + admSec("🏆", "Рейтинг недели", j.top.map((r, i) => rank(i, escapeHTML(r.name || "?"), fmt(r.sc) + " 💰")).join("") || admEmpty("Пока пусто"))
-    + admSec("🐋", "Больше всех заплатили", (j.whales || []).map((r, i) => rank(i, escapeHTML(r.name || "?") + (r.username ? ` <small>@${escapeHTML(r.username)}</small>` : ""), "⭐ " + r.st, r.c + " пок.")).join("") || admEmpty("Пока никого"))
-    + admSec("💰", "Богачи за всё время", (j.rich || []).map((r, i) => rank(i, escapeHTML(r.name || "?"), fmt(r.earned) + " 💰", "ур. " + (r.lvl || 0))).join("") || admEmpty("Пока никого"));
+  const want = admTab, body = $("admBody");
+  Platform.admin(want).then(j => {
+    if ($("admBody") !== body || $("modal").classList.contains("hidden")) return;
+    if (!j || !j.ok) return admFail(j);
+    if (want === "stats") {
+      admFunnel = j.funnel;
+      return admBody(AdminPanel.overview(j, admPeriod, ITEM_NAME));
+    }
+    admBody(want === "ret" ? admRetHTML(j) : admSalesHTML(j.list));
+  });
 }
 // удержание: когорты по дню прихода (D1/D3/D7), активные по дням, на каком уровне бросают, качество источников
 function admRetHTML(j) {
@@ -3302,6 +3287,7 @@ const ACTS = {
   vkPostTasks: () => openVkPostTasks(), vkPostClaim: d => claimVkPostTask(d.id),
   vkPostOpen: d => openVkTaskPost(d.id),
   admin: () => openAdmin(), admTab: d => openAdmin(d.t), admCheat: d => admCheat(d.k),
+  admPeriod: d => { if (AdminPanel.setPeriod($("adminFunnel"), admFunnel, d.t)) admPeriod = d.t; },
   admSearch: () => admPlayers(($("admQ") || {}).value || ""),
   admPlayer: d => { const g = $("gifts-" + d.uid); if (g) { g.classList.toggle("hidden"); g.parentElement.classList.toggle("open", !g.classList.contains("hidden")); } },
   admGift: (d, e, el) => admGiftSend(+d.uid, d.item, el),
