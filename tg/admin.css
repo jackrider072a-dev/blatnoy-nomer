@@ -208,3 +208,10 @@
   .admin-card-head { flex-wrap: wrap; gap: 7px; }
   .admin-donor-value { margin-top: 3px; }
 }
+.adm-ref-scroll{overflow-x:auto}
+.adm-ref-scroll table{width:100%;border-collapse:collapse;font-size:12px}
+.adm-ref-scroll th,.adm-ref-scroll td{padding:9px 5px;text-align:right;border-bottom:1px solid #ffffff17}
+.adm-ref-scroll th:first-child{text-align:left}
+.adm-ref-scroll th small{display:block;color:#a6b0c6;font-weight:normal;margin-top:3px}
+.adm-ref-step{display:inline-block;margin:2px 0 2px 4px;min-width:21px;padding:2px 4px;border-radius:6px;background:#364058;color:#d9e1ef;text-align:center}
+.adm-ref-step.claimed{background:#234e44;color:#a7f4cb}

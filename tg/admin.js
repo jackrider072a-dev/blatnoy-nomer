@@ -2,7 +2,7 @@
 const AdminPanel = (() => {
   const tabs = [
     ["stats", "Сводка"], ["ret", "Удержание"], ["sales", "Покупки"], ["players", "Игроки"],
-    ["promo", "Акции"], ["mail", "Рассылка"], ["cheats", "Читы"]
+    ["referrals", "Приглашения"], ["promo", "Акции"], ["mail", "Рассылка"], ["cheats", "Читы"]
   ];
   const periods = [["7", "7 дней"], ["30", "30 дней"], ["all", "Всё время"]];
   const colors = ["#60dcca", "#8fa6ff", "#eab96e", "#d795d9", "#8f9eb5"];

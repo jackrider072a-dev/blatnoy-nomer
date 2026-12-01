@@ -97,7 +97,7 @@ const fresh = () => ({
   tc: [0, 0, 0, 0, 0, 0], pity: 0, xp: 0, lvl: 1, pts: 0, prest: 0, orders: [], ordAt: 0, ach: {},
   daily: { last: "", streak: 0 }, mini: { best: 0, next: 0, plays: 0 },
   set: { music: true, sfx: true, vib: true, auto: -1, city: true }, market: null, t: Date.now(), nid: 1,
-  playSec: 0, payAcc: 0, payT: 0, ordersDone: 0, buffUntil: 0, buyers: 0, taxis: 0, botAcc: 0, adNext: 0,
+  playSec: 0, payAcc: 0, payT: 0, ordersDone: 0, buffUntil: 0, buyers: 0, taxis: 0, botAcc: 0, adNext: 0, refPromptAt: 0,
   subs: { at: 0, n: 0 },                               // бонусы за подписку (только Telegram): tg/vk — получено, at/n — когда и сколько раз звали
   paid: { x2: 0, got: [], starter: 0, starterUntil: 0 }, // покупки за звёзды (Telegram): x2 — доход ×2 навсегда, got — id уже выданных платежей, набор новичка
   vkPostRewards: [], // выдачи за задания ВКонтакте, уже применённые к сохранению
@@ -110,6 +110,7 @@ const fresh = () => ({
 });
 let S = fresh();
 let tonAds = null, tonAdsBusy = false, tonAdsNextCheck = 0;
+let tgOffline = null, tgProgressReady = false;
 const adBoostOn = () => Date.now() < (tonAds?.activeUntil || 0);
 const garageBuffUntil = () => Math.max(S.buffUntil, tonAds?.activeUntil || 0);
 function normalize(r) {                              // сохранение (локальное или облачное) → полное состояние игры
@@ -982,7 +983,7 @@ function renderGarage() {
     <div class="chips"><small style="align-self:center">${L("Продать всё ниже:")}</small>
     ${[0, 1, 2].map(t => `<button class="chip" data-act="sellTier" data-t="${t}" style="color:${TIERS[t].color}">≤ ${TIERS[t].name}</button>`).join("")}</div>`;
   const locked = S.plates.filter(isLocked).length;
-  if (tonAds?.enabled && S.tut === -1 && S.lvl >= 3 && S.plates.length) h += '<button type="button" class="btn alt" id="tonAdsButton" data-act="tonAds"></button>';
+  h += referralPromptHTML();
   h += `<div class="row botrow"><button class="btn alt" data-act="botOpen">${L("🤖 Помощник")}${up("bot") ? ` <small>${S.bot.on ? L("работает") : L("выключен")}</small>` : ""}</button><button class="btn alt" data-act="botOpen" data-sec="wish">${L("🎯 Ищу номер")}${S.bot.wish.length ? ` <small>${S.bot.wish.length}</small>` : ""}</button></div>
     <div class="row"><button class="btn mreobtn" data-act="ordOpen">${L("🏛 МРЭО")} <small>${L("номер на заказ")}</small></button><button class="btn mreobtn cosbtn" data-act="cos">${L("🎨 Оформление")} <small>${L("рамки, эффекты, гараж")}</small></button></div>`;
   if (S.plates.length && neonPreviewPrice()) h += `<button class="btn sm shop-preview-link" type="button" data-act="neonPreview">Примерить неоновую рамку</button>`;
@@ -1001,7 +1002,6 @@ function renderGarage() {
     ${gSel ? "" : `<button class="btn sm alt gselbtn" data-act="gSelMode">${L("☑ Выбрать несколько")}</button>`}</div>
     <div id="gselbar" class="gselbar" style="display:none"></div><div id="glist"></div>`;
   $("tab-garage").innerHTML = h;
-  renderTonAdsButton();
   renderGarageList();
   const qi = $("gQ"); if (qi) qi.oninput = () => { gQ = qi.value; renderGarageList(); };
   const si = $("gSort"); if (si) si.onchange = () => { gSort = si.value; renderGarageList(); };
@@ -1126,10 +1126,11 @@ function renderMore() {
   ${Platform.canPay ? `<button class="btn star" data-act="shop">${shopIco()} ${L("Магазин — деньги, номера, ×2 навсегда")}</button>` : ""}
   ${Platform.name === "vk" && S.tut === -1 && vkPostTasks.length ? `<button class="btn alt" type="button" data-act="vkPostTasks">🎯 Задания ВКонтакте</button>` : ""}
   ${questsHTML()}
-  ${Platform.canShare ? `<div class="card"><h3>${L("🤝 Пригласи друга")}</h3><p>${L("Друг сразу получит блатной номер, а ты — блатной, когда друг дойдёт до 3 уровня. Друзей — без ограничений!")}</p>
+  ${Platform.canShare ? `<div class="card"><h3>${L("🤝 Пригласи друга")}</h3><p>Блатной номер, машины и «Гараж мечты» за приглашённых друзей.</p>
     ${refs.n ? `<p style="font-size:13px;color:#8d99b3">${L("Пришли по твоей ссылке: {0} · втянулись: {1}", refs.n, refs.done)}</p>` : ""}
     ${refs.respect ? `<p style="font-size:13px;color:#8d99b3">${L("👍 Респектов твоему гаражу: {0}", refs.respect)}</p>` : ""}
-    <button class="btn green" data-act="invite">${L("📤 Пригласить друга")}</button></div>
+    <button class="btn green" data-act="invite">${L("📤 Пригласить друга")}</button>
+    <button class="btn alt" data-act="friends">Награды за друзей</button></div>
     <button class="btn alt" data-act="top">${L("🏆 Рейтинг недели — призы каждый понедельник")}</button>` : ""}
   ${subsLeft().length ? `<div class="card subcard"><h3>${L("🎁 Бонус за подписку")}</h3>${subsHTML("green")}</div>` : ""}
   ${achWaiting() ? `<div class="card achbox"><h3>${L("🏆 Награды за достижения")}</h3><p>${L("Готово к получению: {0}", achWaiting())}</p>
@@ -1165,6 +1166,7 @@ function doPrestige() {
   const g = prestigeGain(); if (g < 1) return;
   const keep = { drawn: S.drawn, goal: S.goal, achClaim: S.achClaim, story: S.story, tut: S.tut, title: S.title, sets: S.sets, merges: S.merges, mergeBest: S.mergeBest, forge: Object.assign({}, S.forge, { sel: [], coins: 0, target: null, lots: [], boost: false }), found: S.found, ach: S.ach, lvl: S.lvl, xp: S.xp, set: S.set, mini: S.mini, daily: S.daily, tc: S.tc, bought: S.bought, sold: S.sold, earned: S.earned, ordersDone: S.ordersDone, playSec: S.playSec, taxis: S.taxis, buyers: S.buyers, subs: S.subs, paid: S.paid, quests: S.quests, album: S.album, soc: S.soc, cos: S.cos, bot: Object.assign({}, S.bot, { log: [] }), prof: Object.assign({}, S.prof, { pins: [] }) };   // покупки и бонусы за подписку переезд не обнуляет
   const n = fresh(); Object.assign(n, keep); n.pts = S.pts + g; n.prest = S.prest + 1; n.nid = S.nid; n.coins = START_COINS + 200 * n.pts;
+  n.refPromptAt = S.refPromptAt;
   n.vkPostRewards = S.vkPostRewards;
   S = n; pending = null; closeModal(); cinemaQueue.length = 0;
   enqueueCinema({ color: "#ffb300", bg: "#3a2a05", big: true, icon: "🏛", top: L("Переезд в Москву"), title: L("НОВАЯ ЖИЗНЬ"), value: g, valueLabel: L("СВЯЗИ ПОЛУЧЕНО"), valueIcon: "⭐",
@@ -2154,7 +2156,7 @@ function tutTick() {
   const tg = sel ? [...document.querySelectorAll(sel)].find(shown) : null;
   if (sel && !tg) { tutHide(); return; }                // нужная кнопка ещё не на экране — ждём
   if (tg && Tut.scrolled !== S.tut) { Tut.scrolled = S.tut; tg.scrollIntoView({ block: "center", behavior: "smooth" }); }
-  TK.el.className = tg ? "" : "dlg"; Tut.target = tg; Tut.block = !st.free;
+  TK.el.className = tg ? "" : tonAds?.enabled ? "dlg tg-tutorial" : "dlg"; Tut.target = tg; Tut.block = !st.free;
   TK.next.style.display = st.next ? "" : "none"; TK.skip.style.display = "";
   const txt = typeof st.say === "function" ? st.say() : st.say;
   if (txt !== Tut.txt) { Tut.txt = txt; tkSet("valera", txt); }
@@ -2180,7 +2182,7 @@ TK.el.addEventListener("click", e => {
   const st = TUT[S.tut]; if (st && st.next && !tkFinish()) tutGo(S.tut + 1);
 });
 document.addEventListener("click", e => {               // во время подсказки нажимается только подсвеченная кнопка
-  if (!Tut.block || TK.el.classList.contains("hidden") || e.target.closest("#talk, #subgate")) return;   // замок «подпишись» — поверх обучения
+  if (!Tut.block || TK.el.classList.contains("hidden") || e.target.closest('#talk, #subgate, [data-act="tonAds"]')) return;
   if (Tut.target && Tut.target.contains(e.target)) return;
   e.stopPropagation(); e.preventDefault();
 }, true);
@@ -2348,6 +2350,7 @@ let dailyAfter = false;                                // ежедневный �
 let vkOfflineFrom = localSaveTime, vkWelcomeReady = false, vkOffline = null;
 function closeModal() {
   if ($("vkOfflineReward") && !$("modal").classList.contains("hidden")) vkOffline = null;
+  if ($("tgOfflineReward")) tgOffline = null;
   $("modal").classList.add("hidden"); modalLocked = false; if (miniRun) { miniRun.run = false; miniRun = null; }
   if (dailyAfter) { dailyAfter = false; setTimeout(checkDaily, 400); }
   showVkWelcome();
@@ -2423,10 +2426,14 @@ Platform.init({
   renderSubs();
   // ВК, Яндекс: оплаченное, но не выданное прошлый раз — выдаём уже поверх сохранения из облака
   const progressReady = Platform.hasCloud ? cloudLoad() : Promise.resolve();
-  if (Platform.name === "tg") progressReady.then(() => {
-    if (Platform.adReturn && S.tut === -1) openTab("garage");
-    refreshTonAds();
-  });
+  if (Platform.name === "tg") {
+    progressReady.then(() => {
+      if (Platform.adReturn && S.tut === -1) openTab("buy");
+      settleTgOffline();
+      tgProgressReady = true;
+      refreshTonAds();
+    });
+  }
   progressReady.then(() => {
     if (Platform.direct) setTimeout(() => claimPaid(1), 1500);
     if (Platform.name === "vk") {
@@ -2443,6 +2450,7 @@ Platform.init({
     else if (j.sub === false && !j.admin) subGate(true);
     if (j.notify && !S.subs.notif) { S.subs.notif = 1; save(); }   // уже нажимал /start в боте — напоминания и так включены, не спрашиваем
     refs = { n: j.refs || 0, done: j.refsDone || 0, inviter: !!j.inviter, respect: j.respect || 0 }; myUid = j.uid || 0;
+    referral = j.referral || null;
     tgName = j.name || ""; myCode = j.code || ""; reqsN = j.reqs || 0; updateMoreDot();
     if (reqsN) setTimeout(() => toast(L("📨 Заявки в друзья: {0} — загляни в «Ещё» → «Друзья»", reqsN)), 6000);
     if (j.profReset) { S.prof.nick = ""; S.prof.bio = ""; profAck = true; save(); setTimeout(() => toast(L("Ник и статус сброшены модератором — придумай новые в профиле")), 5000); }
@@ -2478,6 +2486,7 @@ function cloudLoad() {
     if (has && (Platform.primary || !hadLocal || (c.t || 0) > localSaveTime)) {
       cloudDirty = false;
       if (Platform.name === "vk") vkOfflineFrom = Number(c.t) || 0;
+      if (Platform.name === "tg") tgOfflineFrom = Number(c.t) || 0;
       applyCloud(c, Platform.primary);
     } else cloudDirty = true;
     cloudOK = true;
@@ -2581,33 +2590,79 @@ async function claimVkPostTask(id) {
   if ($("vkPostTaskList") && !$("modal").classList.contains("hidden")) openVkPostTasks(message);
   else if (coins) toast(message);
 }
-function renderTonAdsButton() {
-  const b = $("tonAdsButton");
-  if (!b || !tonAds?.enabled) return;
-  const t = Date.now(), active = tonAds.activeUntil > t, limited = tonAds.limitUntil > t;
-  const waiting = !tonAds.ready && tonAds.checkingUntil > t;
-  b.disabled = tonAdsBusy || active || limited || waiting || tonAds.ready && S.buffUntil > t;
-  b.classList.toggle("green", tonAds.ready && !b.disabled);
-  b.classList.toggle("alt", !tonAds.ready || b.disabled);
-  b.textContent = active ? `🔥 Доход ×2 · ${mmss(tonAds.activeUntil - t)}`
-    : limited ? "Лимит рекламы на сегодня исчерпан"
-    : tonAdsBusy ? "Проверяем…"
-    : tonAds.ready && S.buffUntil > t ? "🔥 ×2 можно включить после текущего бонуса"
-    : tonAds.ready ? "🔥 Активировать доход ×2 на 5 мин"
-    : waiting ? "📺 Ожидаем подтверждение просмотра"
-    : "📺 Смотреть рекламу · доход ×2 на 5 мин";
+let tgOfflineFrom = localSaveTime;
+function settleTgOffline() {
+  const seconds = Math.min((Date.now() - tgOfflineFrom) / 1000, 3600);
+  const coins = tgOfflineFrom && seconds > 30 && S.plates.length ? Math.floor(income() * seconds * 0.5) : 0;
+  if (coins > 0) {
+    gain(coins); save(); cloudFlush(true); renderHeader();
+    if (!Platform.adReturn) {
+      tgOffline = { offlineAt: tgOfflineFrom, coins };
+      dailyAfter = S.drawn >= 3;
+      openModal(`<section class="offline-reward" id="tgOfflineReward"><h2>🌙 Пока тебя не было</h2>
+        <p>Твой гараж заработал</p><div class="offline-amount">+${fmt(coins)} 💰</div>
+        <button class="btn star hidden" data-act="tonAds" data-kind="offline" type="button"></button>
+        <button class="btn alt" data-act="closeModal" type="button">Забрать</button></section>`);
+      renderTonAdsButton();
+      return;
+    }
+    toast(L("Пока тебя не было: +{0} 💰", fmt(coins)));
+  }
+  if (S.drawn >= 3) setTimeout(checkDaily, 700);
 }
 
-async function refreshTonAds(action = "status") {
-  if (Platform.name !== "tg" || tonAdsBusy) return;
+function renderTonAdsButton() {
+  const buttons = document.querySelectorAll('[data-act="tonAds"]');
+  if (!tonAds?.enabled) {
+    buttons.forEach(b => b.classList.add("hidden"));
+    return;
+  }
+  const t = Date.now(), active = tonAds.activeUntil > t, limited = tonAds.limitUntil > t;
+  const waiting = tonAds.checkingUntil > t;
+  const noIncome = income() <= 0;
+  const boostBlocked = active || limited || (tonAds.ready ? noIncome || S.buffUntil > t : waiting);
+  const boostLabel = active ? `Осталось ${mmss(tonAds.activeUntil - t)}`
+    : limited ? "Лимит на сегодня исчерпан"
+    : tonAds.ready && noIncome ? "Бонус готов · поставь номер в гараж"
+    : tonAds.ready && S.buffUntil > t ? "Можно включить после текущего бонуса"
+    : tonAds.ready ? "Активировать бонус"
+    : "Смотреть рекламу";
+  const plateReady = !!tonAds.plateReceipt && !S.paid.got.includes(tonAds.plateReceipt);
+  const plateFull = S.plates.length >= slots();
+  const plateUsed = tonAds.plateLimitUntil > t;
+  buttons.forEach(b => {
+    const kind = b.dataset.kind;
+    b.classList.toggle("hidden", kind !== "boost" && tonAds.rewardsVersion !== 2);
+    const blocked = kind === "boost" ? boostBlocked : kind === "plate"
+      ? (plateReady ? plateFull : waiting || plateUsed) : waiting || !tgOffline || tonAds.offlineUsed;
+    b.disabled = tonAdsBusy || blocked;
+    const label = kind === "boost" && (active || tonAds.ready || limited) ? boostLabel
+      : kind === "plate" && plateReady ? (plateFull ? "Ждёт свободного места в гараже" : "Забрать в гараж")
+      : kind === "plate" && plateUsed ? "Сегодня уже получен"
+      : kind === "offline" && tonAds.offlineUsed ? "Монеты уже удвоены"
+      : tonAdsBusy ? "Проверяем…"
+      : waiting ? "Ожидаем подтверждение просмотра"
+      : kind === "plate" ? "За просмотр рекламы · раз в день"
+      : kind === "offline" ? `📺 Удвоить за рекламу · +${fmt((tgOffline?.coins || 0) * 2)} 💰`
+      : boostLabel;
+    b.classList.toggle("green", !b.disabled && (kind === "boost" && tonAds.ready || kind === "plate" && plateReady));
+    const detail = b.querySelector(".ad-offer-detail") || b;
+    if (detail.textContent !== label) detail.textContent = label;
+  });
+}
+
+async function refreshTonAds(action = "status", kind) {
+  if (Platform.name !== "tg" || !tgProgressReady || tonAdsBusy) return;
   tonAdsBusy = true;
   if (action !== "status") renderTonAdsButton();
-  const reply = await Platform.tonAds(action);
+  const reply = await Platform.tonAds(action, { ...tgOffline, kind });
   tonAdsBusy = false;
   if (reply) tonAds = reply;
   tonAdsNextCheck = Date.now() + (tonAds?.checkingUntil > Date.now() ? 8000 : 60000);
   renderTonAdsButton();
   renderPills();
+  if (srvOK && ((reply?.offlineReceipt && !S.paid.got.includes(reply.offlineReceipt)) ||
+    (reply?.plateReceipt && S.plates.length < slots() && !S.paid.got.includes(reply.plateReceipt)))) claimPaid(1);
   if (action === "status") return;
   if (!reply) return toast("Не удалось связаться с сервером рекламы. Попробуй ещё раз.");
   if (reply.activated) {
@@ -2615,10 +2670,8 @@ async function refreshTonAds(action = "status") {
     fx.confetti(50); vignette("#ffd23f"); Snd.level(); renderHeader();
   }
   if (reply.link) {
-    openModal(`<h2>📺 Доход ×2 за рекламу</h2>
-      <p>Посмотри рекламу в TON Ads и вернись в гараж. После подтверждения здесь появится кнопка активации.</p>
-      <button class="btn green" data-act="tonAdsOpen" data-url="${escapeHTML(reply.link)}">Открыть TON Ads</button>
-      <button class="btn alt" data-act="closeModal">Закрыть</button>`);
+    if (kind === "offline" && $("tgOfflineReward")) closeModal();
+    Platform.openLink(reply.link);
   }
 }
 
@@ -2788,7 +2841,7 @@ function shopGrant(item, why) {
   if (!why) S.paid.buys = (S.paid.buys || 0) + 1;      // для рамки «VIP» в профиле
   Platform.track((why ? "gift_" : "paid_") + item.split("_")[0]); Platform.happytime();
 }
-const GIFT_WHY = id => /^refnew_/.test(id) ? L("🎁 Подарок за то, что пришёл по приглашению друга!") : /^ref_/.test(id) ? L("🤝 Друг втянулся в игру — тебе награда!") : /^top_/.test(id) ? L("🏆 Награда за рейтинг недели!") : /^gift_/.test(id) ? L("🎁 Тебе подарок!") : "";
+const GIFT_WHY = id => id.startsWith("tonads_plate_") ? "🎁 Блатной номер за рекламу!" : id.startsWith("tonads_offline_") ? "🎁 Офлайн-доход удвоен!" : /^refnew_/.test(id) ? L("🎁 Подарок за то, что пришёл по приглашению друга!") : /^ref_/.test(id) ? L("🤝 Друг втянулся в игру — тебе награда!") : /^top_/.test(id) ? L("🏆 Награда за рейтинг недели!") : /^gift_/.test(id) ? L("🎁 Тебе подарок!") : "";
 // забрать оплаченное и подарки: при запуске, раз в 1,5 минуты и сразу после оплаты — вебхук может прийти на секунду позже.
 // Во время обучения не забираем — подарок дождётся на сервере.
 let claimBusy = false;
@@ -2801,17 +2854,21 @@ function telegramSavedReceipts() {
   return S.paid.got.filter(id => receipts.has(id));
 }
 function claimPaid(tries, afterPay) {
-  if (claimBusy || !(Platform.canShare || Platform.direct) || (S.tut !== -1 && !afterPay)) return; claimBusy = true;
-  Platform.claim(Platform.name === "tg" || Platform.name === "vk" && globalThis.GARAGE_PRODUCTS ? telegramSavedReceipts() : undefined).then(items => {
+  const tg = Platform.name === "tg", duringTutorial = S.tut !== -1 && !afterPay;
+  if (claimBusy || !(Platform.canShare || Platform.direct) || duringTutorial && !tg) return; claimBusy = true;
+  Platform.claim(tg || Platform.name === "vk" && globalThis.GARAGE_PRODUCTS ? telegramSavedReceipts() : undefined,
+    tg ? (duringTutorial ? "only" : "all") : undefined).then(items => {
     claimBusy = false;
     if (items && !Platform.direct) setEvent(items.ev);    // события из админки — только с сервера Telegram
     const got = (items || []).filter(x => !S.paid.got.includes(x.id));
     if (got.length) {
       got.forEach(x => {
         if (S.paid.got.includes(x.id)) return;
+        if ((x.id.startsWith("tonads_plate_") || x.id.startsWith("refstep_") && ["blat", "legend"].includes(x.item))
+          && S.plates.length >= slots()) return;
         if (x.item.startsWith("garage_")) {
           if (typeof GarageMarket === "undefined" || !GarageMarket.grant(x)) return;
-        } else shopGrant(x.item,GIFT_WHY(x.id));
+        } else shopGrant(x.item, x.id.startsWith("refstep_") ? "🤝 Награда за приглашённых друзей!" : GIFT_WHY(x.id));
         S.paid.got.push(x.id);
       });
       S.paid.got = S.paid.got.slice(-50); save(); cloudFlush(true); renderAll();
@@ -2844,6 +2901,72 @@ function shopBuy(k) {
 
 // ----- друзья и «похвастаться» (только Telegram): ссылка с startapp=ref_ID, подарки выдаёт сервер через claim
 let refs = { n: 0, done: 0 };
+let referral = null, referralPrompt = false;
+const REF_ICONS = { 1: "🚘", 3: "👑", 5: "🏁", 8: "🏆", 12: "💎", 15: "🏎️" };
+const REF_THRESHOLDS = { 1: "1 друг", 3: "3 друга", 5: "5 друзей", 8: "8 друзей", 12: "12 друзей", 15: "15 друзей" };
+const REF_CAR_EXAMPLES = { 5: ["cayenne", "Porsche Cayenne"], 8: ["p911", "Porsche 911"], 12: ["mcl720", "McLaren 720S"] };
+
+function nextReferralStep() {
+  return referral?.steps.find(step => step.status === "locked" && step.count > referral.done);
+}
+function referralPromptHTML() {
+  const next = nextReferralStep();
+  if (!next || tab !== "garage" || S.tut >= 0 || !Platform.canShare) return "";
+  if (!referralPrompt) {
+    if (Date.now() - S.refPromptAt < 2 * 86400000 || talkBusy() || Talk.cur || Talk.q.length || gateOn || document.hidden) return "";
+    referralPrompt = true;
+    S.refPromptAt = Date.now(); save();
+  }
+  return `<section class="referral-hero referral-prompt">
+    ${referralHeadingHTML(next, "За приглашённых друзей")}
+    ${referralProgressHTML(next)}
+    <div class="row"><button class="btn" data-act="invite">Позвать друга</button><button class="btn alt" data-act="refLater">Позже</button></div>
+    <button class="referral-link" data-act="friends">Все награды</button>
+  </section>`;
+}
+function referralHeadingHTML(next, caption) {
+  return `<div class="referral-heading"><span class="referral-icon" aria-hidden="true">${next ? REF_ICONS[next.count] : "🏆"}</span>
+    <div><small>${caption}</small><h3>${next ? escapeHTML(next.reward) : "«Гараж мечты» открыт"}</h3></div></div>`;
+}
+function referralProgressHTML(next) {
+  if (!next) return '<p>Все шесть ступеней пройдены.</p>';
+  return `<div class="referral-progress"><span>Засчитано друзей</span><strong>${referral.done} / ${next.count}</strong></div>
+    <progress max="${next.count}" value="${referral.done}" aria-label="Засчитано друзей"></progress>`;
+}
+function referralLadderHTML() {
+  if (!referral) return "";
+  const next = nextReferralStep();
+  return `<section class="referral-hero">
+    ${referralHeadingHTML(next, "Награды за друзей")}
+    ${referralProgressHTML(next)}
+    <p>Друг засчитывается, когда впервые заходит по твоей ссылке и достигает 3-го уровня.</p>
+    <button class="btn" data-act="invite">Позвать друга</button>
+  </section>
+  <ol class="referral-ladder">${referral.steps.map(step => {
+    const saved = S.paid.got.includes(`refstep_${myUid}_${step.count}`);
+    const received = saved || step.status === "claimed" || step.status === "legacy";
+    const status = received ? "Получено" : step.status === "ready" ? "Ждёт выдачи" : "";
+    const threshold = `<span class="referral-tier">${REF_THRESHOLDS[step.count]}</span>`;
+    if (step.count === 15) {
+      return `<li class="referral-finale">
+        <div class="referral-finale-photo"><img src="${DC_NY.photo("amgone")}" alt="Mercedes-AMG ONE">${threshold}</div>
+        <div class="referral-finale-info"><div><strong>Гараж мечты</strong><small>Mercedes-AMG ONE и суперлегендарный номер</small></div>
+          <span class="referral-plate referral-plate-super" aria-label="АМР 97">АМР <b>97</b></span></div>
+        ${status ? `<small class="referral-result">${status}</small>` : ""}
+      </li>`;
+    }
+    const example = REF_CAR_EXAMPLES[step.count];
+    const title = step.count === 5 ? "Эпическая машина" : step.reward;
+    const picture = example ? `<img class="referral-car" src="${DC_NY.photo(example[0])}" alt="${example[1]}">`
+      : `<span class="referral-plate ${step.count === 3 ? "referral-plate-rare" : ""}" aria-hidden="true">${step.count === 3 ? "ЕКХ" : "777"}</span>`;
+    return `<li class="referral-reward ${next === step ? "referral-next" : ""}">
+      ${picture}
+      <div class="referral-reward-copy"><strong>${escapeHTML(title)}</strong>
+        <small>${example ? (step.count === 5 ? example[1] : "Например, " + example[1]) : "Случайный номер"}</small></div>
+      <div class="referral-reward-meta">${threshold}${status ? `<small>${status}</small>` : ""}</div>
+    </li>`;
+  }).join("")}</ol>`;
+}
 function invite() {
   Platform.track("ref_share");
   Platform.share(L("🚘 Залетай в «Блатной номер» — выбивай блатные номера и собирай гараж! По моей ссылке сразу получишь блатной номер в подарок 🎁"));
@@ -3041,11 +3164,17 @@ function openFriends() {
     if ($("modal").classList.contains("hidden")) return;
     if (!j || !j.ok) { $("mbox").innerHTML = `<h2>${L("👥 Друзья")}</h2><p>${L("Сервер не отвечает — попробуй позже")}</p><button class="btn alt" data-act="closeModal">${L("Закрыть")}</button>`; return; }
     myCode = j.code || myCode; reqsN = j.inc.length; updateMoreDot();
+    if (j.referral) {
+      referral = j.referral;
+      refs.n = referral.n; refs.done = referral.done;
+      claimPaid(1);
+    }
     const ava = r => `<span class="fava" style="--f1:${frameOf(r.f).c1}">${escapeHTML(r.a || "😎")}</span>`;
     const inc = j.inc.map(r => `<div class="toprow"><span data-act="garageOf" data-uid="${r.uid}">${ava(r)}</span><b data-act="garageOf" data-uid="${r.uid}">${escapeHTML(r.n)}<small> · ${L("ур. {0}", r.lvl)}</small></b>
       <button class="btn sm green" data-act="frAccept" data-uid="${r.uid}" data-from="list">✅</button><button class="btn sm alt" data-act="frDecline" data-uid="${r.uid}" data-from="list">✖</button></div>`).join("");
     const rows = j.list.map(f => `<div class="toprow" data-act="garageOf" data-uid="${f.uid}">${ava(f)}<b class="${f.vp ? "vipn" : ""}">${f.vp ? "👑 " : ""}${escapeHTML(f.n)}<small> · ${L("ур. {0}", f.lvl)}${f.inv ? " · " + L("пригласил тебя") : f.mine ? " · " + L("по твоей ссылке") : ""}</small></b><i>${+f.v > 0 ? fmt(+f.v) + " 💰" : ""}</i><em>›</em></div>`).join("");
     $("mbox").innerHTML = `<h2>${L("👥 Друзья")} <small>${j.list.length}</small></h2>
+      ${referralLadderHTML()}
       <div class="card fcode"><small>${L("Твой код друга")}</small><b>${escapeHTML(myCode)}</b>
         <div class="row"><button class="btn sm alt" data-act="frCopy">${L("📋 Копировать")}</button><button class="btn sm green" data-act="invite">${L("📤 Позвать")}</button></div>
         <small>${L("Друг вводит твой код — или просто открывает игру по твоей ссылке, и вы сразу друзья")}</small></div>
@@ -3138,6 +3267,7 @@ function openAdmin(t) {
   if (admTab === "cheats") return admBody(admCheatsHTML());
   if (admTab === "mail") return admBody(admMailHTML());
   if (admTab === "players") return admPlayers(admQ);
+  if (admTab === "referrals") return admReferrals();
   if (admTab === "promo") return admPromo();
   const want = admTab, body = $("admBody");
   Platform.admin(want).then(j => {
@@ -3148,6 +3278,32 @@ function openAdmin(t) {
       return admBody(AdminPanel.overview(j, admPeriod, ITEM_NAME));
     }
     admBody(want === "ret" ? admRetHTML(j) : admSalesHTML(j.list));
+  });
+}
+function admReferrals(q = "", page = 0) {
+  admBody(`<div class="admsearch"><input id="admRefQuery" placeholder="Имя, @ник или ID" value="${escapeHTML(q)}">
+    <button class="btn sm green" data-act="admRefSearch">Найти</button></div><div id="admRefRows"><p class="aload">Загружаю…</p></div>`);
+  const rows = $("admRefRows");
+  Platform.admin("referrals", { q, page }).then(j => {
+    if ($("admRefRows") !== rows || $("modal").classList.contains("hidden")) return;
+    if (!j?.ok) { rows.textContent = "Сервер не отвечает — попробуй ещё раз"; return; }
+    const metric = (name, value) => `<div class="admin-metric"><span>${name}</span><strong>${fmt(value)}</strong></div>`;
+    const list = j.list.map(r => {
+      const progress = [...r.issued, ...(r.legacy ? [1] : [])].sort((a, b) => a - b);
+      const claimed = new Set([...r.claimed, ...(r.legacy === 2 ? [1] : [])]);
+      return `<tr><th scope="row">${escapeHTML(r.nick || r.name || "Игрок")}<small>${r.username ? "@" + escapeHTML(r.username) + " · " : ""}${r.id}</small></th>
+        <td>${fmt(r.invited)}</td><td>${fmt(r.qualified)}</td>
+        <td>${progress.map(count => `<span class="adm-ref-step ${claimed.has(count) ? "claimed" : ""}" title="${claimed.has(count) ? "Получена" : "Ждёт выдачи"}">${count}</span>`).join("") || "—"}</td></tr>`;
+    }).join("");
+    rows.innerHTML = `<div class="admin-metrics">
+      ${metric("Позвали хотя бы одного", j.totals.inviters)}${metric("Пришли по ссылке", j.totals.invited)}
+      ${metric("Дошли до 3-го уровня", j.totals.qualified)}${metric("Пришли за 7 дней", j.totals.week)}
+    </div><section class="admin-card"><h3>Кто приглашает</h3>
+      <p class="admin-hint">Зелёные отметки — полученные награды. Серые — ждут выдачи.</p>
+      ${list ? `<div class="adm-ref-scroll"><table><thead><tr><th scope="col">Игрок</th><th scope="col">Пришли</th><th scope="col">Засчитано</th><th scope="col">Ступени</th></tr></thead><tbody>${list}</tbody></table></div>` : "<p>Приглашений по запросу нет.</p>"}
+      ${page || j.more ? `<div class="row"><button class="btn sm alt" data-act="admRefPage" data-page="${page - 1}" ${page ? "" : "disabled"}>Назад</button>
+        <button class="btn sm alt" data-act="admRefPage" data-page="${page + 1}" ${j.more ? "" : "disabled"}>Дальше</button></div>` : ""}
+    </section>`;
   });
 }
 // удержание: когорты по дню прихода (D1/D3/D7), активные по дням, на каком уровне бросают, качество источников
@@ -3337,20 +3493,25 @@ const ACTS = {
   sellPending: () => resolvePending(true), keepPending: () => resolvePending(false),
   subGo: d => subGo(d.k),
   gateGo: () => { Platform.openLink("https://t.me/blatnoynomer_tg"); Platform.track("gate_go"); }, gateCheck: () => gateCheck(true),
-  tonAds: () => {
-    if (!tonAds?.enabled || $("tonAdsButton")?.disabled) return;
-    refreshTonAds(tonAds.ready ? "activate" : "start");
-  },
-  tonAdsOpen: d => {
-    closeModal();
-    Platform.openLink(d.url);
+  tonAds: d => {
+    if (!tonAds?.enabled) return;
+    if (d.kind === "plate" && tonAds.plateReceipt && !S.paid.got.includes(tonAds.plateReceipt)) return claimPaid(1);
+    if (d.kind === "offline" && !tgOffline) return;
+    if (d.kind === "boost" && tonAds.ready) {
+      if (income() > 0 && S.buffUntil <= Date.now()) refreshTonAds("activate");
+      return;
+    }
+    refreshTonAds("start", d.kind);
   },
   shop: () => openShop(), starterOffer: () => openStarterOffer(), neonPreview: d => openNeonPreview(d.back), shopBuy: d => shopBuy(d.k),
   vkPostTasks: () => openVkPostTasks(), vkPostClaim: d => claimVkPostTask(d.id),
   vkPostOpen: d => openVkTaskPost(d.id),
+  refLater: () => { referralPrompt = false; if (tab === "garage") renderGarage(); },
   admin: () => openAdmin(), admTab: d => openAdmin(d.t), admCheat: d => admCheat(d.k),
   admPeriod: d => { if (AdminPanel.setPeriod($("adminFunnel"), admFunnel, d.t)) admPeriod = d.t; },
   admSearch: () => admPlayers(($("admQ") || {}).value || ""),
+  admRefSearch: () => admReferrals($("admRefQuery")?.value || ""),
+  admRefPage: d => admReferrals($("admRefQuery")?.value || "", Number(d.page)),
   admPlayer: d => { const g = $("gifts-" + d.uid); if (g) { g.classList.toggle("hidden"); g.parentElement.classList.toggle("open", !g.classList.contains("hidden")); } },
   admGift: (d, e, el) => admGiftSend(+d.uid, d.item, el),
   admGiftCar: (d, e, el) => { const k = ($("gcar-" + d.uid) || {}).value; if (k) admGiftSend(+d.uid, "car_" + k, el); },
@@ -3510,6 +3671,7 @@ $("nav").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   ac(); Snd.click(); Mus.start();
   tab = b.dataset.tab;
+  if (tab !== "garage") referralPrompt = false;
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.id === "tab-" + tab));
   renderTab();
@@ -3545,8 +3707,10 @@ setInterval(() => {
   const now = Date.now(), dt = Math.min((now - lastTick) / 1000, 5); lastTick = now;
   if (hidden) return;
   S.playSec += dt; payTick(dt);
-  if (Platform.name === "tg" && tonAds?.enabled !== false && now >= tonAdsNextCheck) refreshTonAds();
-  renderTonAdsButton();
+  if (Platform.name === "tg") {
+    if (tonAds?.enabled !== false && now >= tonAdsNextCheck) refreshTonAds();
+    renderTonAdsButton();
+  }
   if (S.ecoNote && $("modal").classList.contains("hidden") && $("menu").classList.contains("hidden") && !Talk.cur && !cinemaQueue.length) {   // один раз после обновления экономики
     delete S.ecoNote; save();
     openModal(`<h2>${L("🔧 Обновление экономики")}</h2><p>${L("Мы пересобрали экономику, чтобы играть было интереснее и дольше:")}</p>
@@ -3584,7 +3748,7 @@ function applyLang() {                                // язык определ
 (function start() {
   translateStatic(); restorePend(); fixDupes(); albumBackfill(); applyCos();
   const off = Math.min((Date.now() - (S.t || Date.now())) / 1000, 3600);
-  if (Platform.name !== "vk" && off > 30 && S.plates.length) {
+  if (Platform.name !== "vk" && Platform.name !== "tg" && off > 30 && S.plates.length) {
     const g = income() * off * 0.5; gain(g);
     if (off > 120 && g >= 50) { dailyAfter = S.drawn >= 3; setTimeout(() => openModal(`<h2>${L("🌙 Пока тебя не было")}</h2><p style="font-size:14px;color:#8d99b3">${L("Твой гараж заработал")}</p>
       <div style="font-size:34px;font-weight:bold;color:#ffd23f;margin:8px 0">+${fmt(g)} 💰</div>
@@ -3596,7 +3760,7 @@ function applyLang() {                                // язык определ
   startStage();
   if (S.forgePend) setTimeout(() => applyForge(true), 600);     // незавершённое улучшение после перезагрузки
   refreshMarket(); ensureOrders(); renderAll(); renderGoal(); scheduleBuyer();
-  if (Platform.name !== "vk" && S.drawn >= 3 && !dailyAfter) setTimeout(checkDaily, 700);       // в ВК очередь приветствия открывается после стартового меню
+  if (Platform.name !== "vk" && Platform.name !== "tg" && S.drawn >= 3 && !dailyAfter) setTimeout(checkDaily, 700);
   // музыка стартует после первого касания (требование браузеров)
   document.addEventListener("pointerdown", function once() { ac(); Mus.start(); document.removeEventListener("pointerdown", once); });
 })();

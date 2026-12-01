@@ -40,6 +40,7 @@ const GarageMarket = (() => {
     const owned = new Set([...inventory.ownedPlates,...heldKeys()]);
     const models = new Set(DC_ADMIN.list().map(([id]) => id));
     const random = receiptRandom(receipt.id);
+    const referral = receipt.id.startsWith("refstep_");
     const rewards = [];
     for (const component of product.rewards) {
       if (component.kind === 'cash') rewards.push({kind:'cash',amount:shopCash(component.sku)});
@@ -54,6 +55,11 @@ const GarageMarket = (() => {
         if (component.kind === 'plate-pool') values = weighted(component.pool,random);
         if (component.kind === 'plate-series') {
           const candidates = component.pool.filter(variant => !owned.has(plateKey(toPlate(variant))));
+          if (!candidates.length && referral && receipt.item === "garage_pack_dream_amgone") {
+            const reserve = SUPER_DIGITS.map(digits => [GOV_SER, digits, GOV_REG, 5]);
+            candidates.push(...reserve.filter(variant => !owned.has(plateKey(toPlate(variant)))));
+            if (!candidates.length) candidates.push(...component.pool);
+          }
           values = candidates[Math.floor(random() * candidates.length)];
         }
         if (!values) return false;
@@ -83,11 +89,11 @@ const GarageMarket = (() => {
         }
       }
     }
-    S.paid.buys = (S.paid.buys || 0) + 1;
-    Platform.track('paid_garage_store');
+    if (!referral) S.paid.buys = (S.paid.buys || 0) + 1;
+    Platform.track(referral ? 'ref_garage_reward' : 'paid_garage_store');
     toast(L('Получено · {0}',product.title));
     renderPills();
-    showReceipt(receipt.item,rewards);
+    if (!referral) showReceipt(receipt.item,rewards);
     return true;
   }
 

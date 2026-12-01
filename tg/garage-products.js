@@ -2,6 +2,7 @@
 
 // Реестр SKU для следующего релиза. Цена и содержимое привязаны к идентификатору.
 globalThis.GARAGE_PRODUCTS = Object.freeze({
+  "garage_ref_epic": {"title":"Porsche Cayenne","desc":"Эпическая машина за пять приглашённых друзей.","rewards":[{"kind":"car","id":"cayenne"}]},
   "garage_case_salon": {"stars":49,"title":"Немецкий автосалон","desc":"BMW, Maybach, S 680 GUARD и 7% на AMG ONE.","rewards":[{"kind":"car-pool","pool":[["gls580",16],["bmw760g70",16],["x7m60i",15],["m3e46",13],["s680guard",12],["maybachgls",11],["slrmclaren",10],["amgone",7]]}]},
   "garage_case_suv": {"stars":35,"title":"Большие внедорожники","desc":"GLS 580, два Lexus LX, QX80 и другие легенды.","rewards":[{"kind":"car-pool","pool":[["lx570j200",20],["lx600fs",18],["gls580",17],["x7m60i",15],["infinitiqx80",12],["rr",10],["gclass",8]]}]},
   "garage_case_japan": {"stars":45,"title":"Японский гараж","desc":"Skyline, Supra, NSX-R, два Lexus LX и 18% на мифическую.","rewards":[{"kind":"car-pool","pool":[["gtrr34",20],["supraa80",20],["hondansxr",15],["lx570j200",14],["lx600fs",13],["lexuslfa",12],["centuryg60",6]]}]},
