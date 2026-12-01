@@ -74,6 +74,8 @@ small{color:var(--dim);font-size:11px}
 
 #tonAdsOffers{display:grid;gap:8px}
 #tonAdsOffers:has(button:not(.hidden)){margin-bottom:12px}
+.tonads-hint{display:none;margin:0 10px;color:#aab4ca;font-size:11px;line-height:1.35}
+#tonAdsOffers:has([data-kind="boost"]:not(.hidden)) .tonads-hint{display:block}
 .btn.ad-offer{
   --ad-accent:#ffd177;--ad-edge:#a97132;--ad-side:#46311c;--ad-end:#211c1c;--ad-flare:#f6b65b32;
   display:grid;grid-template-columns:42px minmax(0,1fr) 18px;align-items:center;gap:11px;
@@ -101,6 +103,7 @@ small{color:var(--dim);font-size:11px}
 .btn.ad-offer:disabled{filter:saturate(.6);opacity:.78}
 .btn.ad-offer:disabled .ad-offer-arrow{visibility:hidden}
 .btn.ad-offer:focus-visible{outline:2px solid var(--ad-accent);outline-offset:3px}
+.tonads-status{margin:0;padding:7px 10px;border-left:2px solid #d5ab61;color:#ddc79e;font-size:12px;line-height:1.35}
 @media(hover:hover){.btn.ad-offer:hover:not(:disabled){filter:brightness(1.13)}}
 
 .referral-hero{margin:0 0 12px;padding:15px;border:1px solid #927139;border-radius:17px;

@@ -2613,6 +2613,7 @@ function settleTgOffline() {
 
 function renderTonAdsButton() {
   const buttons = document.querySelectorAll('[data-act="tonAds"]');
+  $("tonAdsPending")?.classList.toggle("hidden", !tonAds?.enabled || !tonAds.awaitingConfirmation);
   if (!tonAds?.enabled) {
     buttons.forEach(b => b.classList.add("hidden"));
     return;
@@ -2661,11 +2662,13 @@ async function refreshTonAds(action = "status", kind) {
   const reply = await Platform.tonAds(action, { ...tgOffline, kind });
   tonAdsBusy = false;
   if (reply) tonAds = reply;
-  tonAdsNextCheck = Date.now() + (tonAds?.checkingUntil > Date.now() ? 8000 : 60000);
+  const at = Date.now();
+  const giftReady = !!((reply?.offlineReceipt && !S.paid.got.includes(reply.offlineReceipt)) ||
+    (reply?.plateReceipt && S.plates.length < slots() && !S.paid.got.includes(reply.plateReceipt)));
+  tonAdsNextCheck = at + (giftReady || tonAds?.checkingUntil > at ? 5000 : tonAds?.awaitingConfirmation ? 15000 : 60000);
   renderTonAdsButton();
   renderPills();
-  if (srvOK && ((reply?.offlineReceipt && !S.paid.got.includes(reply.offlineReceipt)) ||
-    (reply?.plateReceipt && S.plates.length < slots() && !S.paid.got.includes(reply.plateReceipt)))) claimPaid(1);
+  if (giftReady) claimPaid(1, false, true);
   if (Platform.adReturn && reply?.awaitingConfirmation && !reply.ready && !reply.plateReceipt && !reply.offlineReceipt && !tonAdsReturnNotice) {
     tonAdsReturnNotice = true;
     toast("TON Ads ещё проверяет задание. Подтверждённая награда появится автоматически.");
@@ -2860,11 +2863,11 @@ function telegramSavedReceipts() {
   } catch (e) {}
   return S.paid.got.filter(id => receipts.has(id));
 }
-function claimPaid(tries, afterPay) {
+function claimPaid(tries, afterPay, adOnly = false) {
   const tg = Platform.name === "tg", duringTutorial = S.tut !== -1 && !afterPay;
   if (claimBusy || !(Platform.canShare || Platform.direct) || duringTutorial && !tg) return; claimBusy = true;
   Platform.claim(tg || Platform.name === "vk" && globalThis.GARAGE_PRODUCTS ? telegramSavedReceipts() : undefined,
-    tg ? (duringTutorial ? "only" : "all") : undefined).then(items => {
+    tg ? (duringTutorial || adOnly ? "only" : "all") : undefined).then(items => {
     claimBusy = false;
     if (items && !Platform.direct) setEvent(items.ev);    // события из админки — только с сервера Telegram
     const got = (items || []).filter(x => !S.paid.got.includes(x.id));
@@ -2887,7 +2890,7 @@ function claimPaid(tries, afterPay) {
       });
     }
     if (got.length) return;
-    if (tries > 1) setTimeout(() => claimPaid(tries - 1, afterPay), 2000);
+    if (tries > 1) setTimeout(() => claimPaid(tries - 1, afterPay, adOnly), 2000);
     else if (afterPay) toast(L("Оплата получена — покупка зачислится при следующем запуске игры"));
   });
 }
@@ -3502,7 +3505,7 @@ const ACTS = {
   gateGo: () => { Platform.openLink("https://t.me/blatnoynomer_tg"); Platform.track("gate_go"); }, gateCheck: () => gateCheck(true),
   tonAds: d => {
     if (!tonAds?.enabled) return;
-    if (d.kind === "plate") return claimPaid(1);
+    if (d.kind === "plate") return claimPaid(1, false, true);
     if (d.kind === "offline" && !tgOffline) return;
     if (d.kind === "activate") {
       if (income() > 0 && S.buffUntil <= Date.now()) refreshTonAds("activate");
