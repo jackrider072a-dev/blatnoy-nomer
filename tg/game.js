@@ -109,6 +109,9 @@ const fresh = () => ({
   prof: { nick: "", ava: "😎", frame: "base", bio: "", pins: [] }   // профиль: ник, аватар, рамка, статус, закреплённые номера (id, до 3)
 });
 let S = fresh();
+let tonAds = null, tonAdsBusy = false, tonAdsNextCheck = 0;
+const adBoostOn = () => Date.now() < (tonAds?.activeUntil || 0);
+const garageBuffUntil = () => Math.max(S.buffUntil, tonAds?.activeUntil || 0);
 function normalize(r) {                              // сохранение (локальное или облачное) → полное состояние игры
   const s = Object.assign(fresh(), r); s.set = Object.assign(fresh().set, r.set); s.mini = Object.assign(fresh().mini, r.mini); s.daily = Object.assign(fresh().daily, r.daily);
   s.forge = Object.assign(fresh().forge, r.forge);                        // мастерская: старые сейвы с другим форматом
@@ -471,7 +474,7 @@ function markFound(p) {
 function gain(n) { S.coins += n; S.earned += n; S.earnedRun += n; }
 const slots = () => 12 + 2 * up("slots");
 function rentMultiplier() { return 1 + PARK * up("park"); }
-function incMult() { return rentMultiplier() * (1 + 0.1 * S.pts) * (1 + 0.02 * (S.lvl - 1)) * (1 + setBonus() + albumBonus()) * (Date.now() < S.buffUntil ? 2 : 1) * (S.paid.x2 ? 2 : 1) * evMult("inc"); }
+function incMult() { return rentMultiplier() * (1 + 0.1 * S.pts) * (1 + 0.02 * (S.lvl - 1)) * (1 + setBonus() + albumBonus()) * (Date.now() < garageBuffUntil() ? 2 : 1) * (S.paid.x2 ? 2 : 1) * evMult("inc"); }
 const incOf = p => p.val / INC_DIV * (INC_K[p.tier] || 1);
 function income() { let s = 0; for (const p of S.plates) s += incOf(p); return s * incMult(); }
 const plateInc = p => incOf(p) * incMult();
@@ -854,7 +857,8 @@ function cinema(cfg) {
 function renderPills() {
   let h = "";
   if (evOn()) h += `<span class="pill ev">🎉 ${escapeHTML(EV.text || L("Событие"))}: ${evText()} · ${mmss(EV.until * 1000 - Date.now())}</span>`;
-  if (Date.now() < S.buffUntil) h += `<span class="pill buff">${L("🔥 Ажиотаж ×2 · {0}", mmss(S.buffUntil - Date.now()))}</span>`;
+  const buffLeft = garageBuffUntil() - Date.now();
+  if (buffLeft > 0) h += `<span class="pill buff">${adBoostOn() ? L("🔥 Доход ×2 · {0}", mmss(buffLeft)) : L("🔥 Ажиотаж ×2 · {0}", mmss(buffLeft))}</span>`;
   const m = S.market;
   if (m && Date.now() < m.until) {
     const nm = m.kind === "tier" ? L("{0} номера", TIERS[m.key].name) : L("серия «{0}»", m.key);
@@ -978,6 +982,7 @@ function renderGarage() {
     <div class="chips"><small style="align-self:center">${L("Продать всё ниже:")}</small>
     ${[0, 1, 2].map(t => `<button class="chip" data-act="sellTier" data-t="${t}" style="color:${TIERS[t].color}">≤ ${TIERS[t].name}</button>`).join("")}</div>`;
   const locked = S.plates.filter(isLocked).length;
+  if (tonAds?.enabled && S.tut === -1 && S.lvl >= 3 && S.plates.length) h += '<button type="button" class="btn alt" id="tonAdsButton" data-act="tonAds"></button>';
   h += `<div class="row botrow"><button class="btn alt" data-act="botOpen">${L("🤖 Помощник")}${up("bot") ? ` <small>${S.bot.on ? L("работает") : L("выключен")}</small>` : ""}</button><button class="btn alt" data-act="botOpen" data-sec="wish">${L("🎯 Ищу номер")}${S.bot.wish.length ? ` <small>${S.bot.wish.length}</small>` : ""}</button></div>
     <div class="row"><button class="btn mreobtn" data-act="ordOpen">${L("🏛 МРЭО")} <small>${L("номер на заказ")}</small></button><button class="btn mreobtn cosbtn" data-act="cos">${L("🎨 Оформление")} <small>${L("рамки, эффекты, гараж")}</small></button></div>`;
   if (S.plates.length && neonPreviewPrice()) h += `<button class="btn sm shop-preview-link" type="button" data-act="neonPreview">Примерить неоновую рамку</button>`;
@@ -996,6 +1001,7 @@ function renderGarage() {
     ${gSel ? "" : `<button class="btn sm alt gselbtn" data-act="gSelMode">${L("☑ Выбрать несколько")}</button>`}</div>
     <div id="gselbar" class="gselbar" style="display:none"></div><div id="glist"></div>`;
   $("tab-garage").innerHTML = h;
+  renderTonAdsButton();
   renderGarageList();
   const qi = $("gQ"); if (qi) qi.oninput = () => { gQ = qi.value; renderGarageList(); };
   const si = $("gSort"); if (si) si.onchange = () => { gSort = si.value; renderGarageList(); };
@@ -2399,7 +2405,10 @@ function setPaused(p) {
   hidden = p;
   checkVkPostReturn(p);
   if (A.ctx) p ? A.ctx.suspend() : A.ctx.resume();
-  if (!p) { lastTick = Date.now(); }
+  if (!p) {
+    lastTick = Date.now();
+    if (tonAds?.enabled !== false) refreshTonAds();
+  }
 }
 document.addEventListener("visibilitychange", () => setPaused(document.hidden));
 document.addEventListener("contextmenu", e => { if (!e.target.closest("input, textarea")) e.preventDefault(); });   // в полях ввода (админка) — можно вставить текст   // ни правый клик, ни долгое нажатие не открывают меню браузера (Яндекс, п. 1.6.1.8 и 1.6.2.7)
@@ -2414,6 +2423,10 @@ Platform.init({
   renderSubs();
   // ВК, Яндекс: оплаченное, но не выданное прошлый раз — выдаём уже поверх сохранения из облака
   const progressReady = Platform.hasCloud ? cloudLoad() : Promise.resolve();
+  if (Platform.name === "tg") progressReady.then(() => {
+    if (Platform.adReturn && S.tut === -1) openTab("garage");
+    refreshTonAds();
+  });
   progressReady.then(() => {
     if (Platform.direct) setTimeout(() => claimPaid(1), 1500);
     if (Platform.name === "vk") {
@@ -2568,6 +2581,47 @@ async function claimVkPostTask(id) {
   if ($("vkPostTaskList") && !$("modal").classList.contains("hidden")) openVkPostTasks(message);
   else if (coins) toast(message);
 }
+function renderTonAdsButton() {
+  const b = $("tonAdsButton");
+  if (!b || !tonAds?.enabled) return;
+  const t = Date.now(), active = tonAds.activeUntil > t, limited = tonAds.limitUntil > t;
+  const waiting = !tonAds.ready && tonAds.checkingUntil > t;
+  b.disabled = tonAdsBusy || active || limited || waiting || tonAds.ready && S.buffUntil > t;
+  b.classList.toggle("green", tonAds.ready && !b.disabled);
+  b.classList.toggle("alt", !tonAds.ready || b.disabled);
+  b.textContent = active ? `🔥 Доход ×2 · ${mmss(tonAds.activeUntil - t)}`
+    : limited ? "Лимит рекламы на сегодня исчерпан"
+    : tonAdsBusy ? "Проверяем…"
+    : tonAds.ready && S.buffUntil > t ? "🔥 ×2 можно включить после текущего бонуса"
+    : tonAds.ready ? "🔥 Активировать доход ×2 на 5 мин"
+    : waiting ? "📺 Ожидаем подтверждение просмотра"
+    : "📺 Смотреть рекламу · доход ×2 на 5 мин";
+}
+
+async function refreshTonAds(action = "status") {
+  if (Platform.name !== "tg" || tonAdsBusy) return;
+  tonAdsBusy = true;
+  if (action !== "status") renderTonAdsButton();
+  const reply = await Platform.tonAds(action);
+  tonAdsBusy = false;
+  if (reply) tonAds = reply;
+  tonAdsNextCheck = Date.now() + (tonAds?.checkingUntil > Date.now() ? 8000 : 60000);
+  renderTonAdsButton();
+  renderPills();
+  if (action === "status") return;
+  if (!reply) return toast("Не удалось связаться с сервером рекламы. Попробуй ещё раз.");
+  if (reply.activated) {
+    toast("🔥 Доход ×2 на 5 минут!");
+    fx.confetti(50); vignette("#ffd23f"); Snd.level(); renderHeader();
+  }
+  if (reply.link) {
+    openModal(`<h2>📺 Доход ×2 за рекламу</h2>
+      <p>Посмотри рекламу в TON Ads и вернись в гараж. После подтверждения здесь появится кнопка активации.</p>
+      <button class="btn green" data-act="tonAdsOpen" data-url="${escapeHTML(reply.link)}">Открыть TON Ads</button>
+      <button class="btn alt" data-act="closeModal">Закрыть</button>`);
+  }
+}
+
 function rewardedAd(cb) {                             // локально (без площадки) награда выдаётся сразу
   Platform.rewarded().then(ok => {
     if (ok) return cb();
@@ -3283,6 +3337,14 @@ const ACTS = {
   sellPending: () => resolvePending(true), keepPending: () => resolvePending(false),
   subGo: d => subGo(d.k),
   gateGo: () => { Platform.openLink("https://t.me/blatnoynomer_tg"); Platform.track("gate_go"); }, gateCheck: () => gateCheck(true),
+  tonAds: () => {
+    if (!tonAds?.enabled || $("tonAdsButton")?.disabled) return;
+    refreshTonAds(tonAds.ready ? "activate" : "start");
+  },
+  tonAdsOpen: d => {
+    closeModal();
+    Platform.openLink(d.url);
+  },
   shop: () => openShop(), starterOffer: () => openStarterOffer(), neonPreview: d => openNeonPreview(d.back), shopBuy: d => shopBuy(d.k),
   vkPostTasks: () => openVkPostTasks(), vkPostClaim: d => claimVkPostTask(d.id),
   vkPostOpen: d => openVkTaskPost(d.id),
@@ -3483,6 +3545,8 @@ setInterval(() => {
   const now = Date.now(), dt = Math.min((now - lastTick) / 1000, 5); lastTick = now;
   if (hidden) return;
   S.playSec += dt; payTick(dt);
+  if (Platform.name === "tg" && tonAds?.enabled !== false && now >= tonAdsNextCheck) refreshTonAds();
+  renderTonAdsButton();
   if (S.ecoNote && $("modal").classList.contains("hidden") && $("menu").classList.contains("hidden") && !Talk.cur && !cinemaQueue.length) {   // один раз после обновления экономики
     delete S.ecoNote; save();
     openModal(`<h2>${L("🔧 Обновление экономики")}</h2><p>${L("Мы пересобрали экономику, чтобы играть было интереснее и дольше:")}</p>

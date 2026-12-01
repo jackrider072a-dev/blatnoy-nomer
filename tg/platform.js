@@ -361,6 +361,8 @@ const TG_ADAPTER = (() => {
     openLink(url) { try { /^https:\/\/t\.me\//.test(url) ? tg.openTelegramLink(url) : tg.openLink(url); } catch (e) { window.open(url, "_blank"); } },
     // hello → { sub: подписан на канал, notify: боту можно писать } или null; checkSub → true/false, null — проверить нельзя
     hello: () => api("/api/hello"),
+    tonAds: action => api("/api/tonads", { action }),
+    get adReturn() { return tg?.initDataUnsafe?.start_param === "ad_bonus"; },
     checkSub: () => api("/api/sub").then(j => j && j.sub),
     // состояние для напоминаний; text/plain + keepalive — дойдёт и при закрытии игры, без предварительного запроса CORS
     state(obj) {
@@ -440,6 +442,8 @@ const Platform = (() => {
     happytime() { if (a.happytime) a.happytime(); },
     openLink(url) { if (a.openLink) a.openLink(url); else window.open(url, "_blank"); },
     hello: () => a.hello ? a.hello() : Promise.resolve(null),
+    tonAds: action => a.tonAds ? a.tonAds(action) : Promise.resolve(null),
+    get adReturn() { return !!a.adReturn; },
     checkSub: () => a.checkSub ? a.checkSub() : Promise.resolve(null),
     state(obj) { if (a.state) a.state(obj); },
     askNotify: () => a.askNotify ? a.askNotify() : Promise.resolve(false),
