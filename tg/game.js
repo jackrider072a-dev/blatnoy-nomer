@@ -109,7 +109,7 @@ const fresh = () => ({
   prof: { nick: "", ava: "😎", frame: "base", bio: "", pins: [] }   // профиль: ник, аватар, рамка, статус, закреплённые номера (id, до 3)
 });
 let S = fresh();
-let tonAds = null, tonAdsBusy = false, tonAdsNextCheck = 0;
+let tonAds = null, tonAdsBusy = false, tonAdsNextCheck = 0, tonAdsReturnNotice = false;
 let tgOffline = null, tgProgressReady = false;
 const adBoostOn = () => Date.now() < (tonAds?.activeUntil || 0);
 const garageBuffUntil = () => Math.max(S.buffUntil, tonAds?.activeUntil || 0);
@@ -2620,32 +2620,35 @@ function renderTonAdsButton() {
   const t = Date.now(), active = tonAds.activeUntil > t, limited = tonAds.limitUntil > t;
   const waiting = tonAds.checkingUntil > t;
   const noIncome = income() <= 0;
-  const boostBlocked = active || limited || (tonAds.ready ? noIncome || S.buffUntil > t : waiting);
+  const boostBlocked = active || limited || noIncome || S.buffUntil > t;
   const boostLabel = active ? `Осталось ${mmss(tonAds.activeUntil - t)}`
     : limited ? "Лимит на сегодня исчерпан"
     : tonAds.ready && noIncome ? "Бонус готов · поставь номер в гараж"
     : tonAds.ready && S.buffUntil > t ? "Можно включить после текущего бонуса"
-    : tonAds.ready ? "Активировать бонус"
-    : "Смотреть рекламу";
+    : "Активировать бонус";
   const plateReady = !!tonAds.plateReceipt && !S.paid.got.includes(tonAds.plateReceipt);
   const plateFull = S.plates.length >= slots();
   const plateUsed = tonAds.plateLimitUntil > t;
+  const canEarnBoost = !active && !limited && !tonAds.ready;
+  const canEarnPlate = !plateUsed && !plateReady;
   buttons.forEach(b => {
     const kind = b.dataset.kind;
-    b.classList.toggle("hidden", kind !== "boost" && tonAds.rewardsVersion !== 2);
-    const blocked = kind === "boost" ? boostBlocked : kind === "plate"
-      ? (plateReady ? plateFull : waiting || plateUsed) : waiting || !tgOffline || tonAds.offlineUsed;
+    b.classList.toggle("hidden", kind === "plate" ? !plateReady : kind === "activate" ? !tonAds.ready
+      : kind === "offline" && tonAds.rewardsVersion !== 2);
+    const blocked = kind === "activate" ? boostBlocked : kind === "plate" ? plateFull
+      : waiting || (kind === "offline" ? !tgOffline || tonAds.offlineUsed : !canEarnBoost && !canEarnPlate);
     b.disabled = tonAdsBusy || blocked;
-    const label = kind === "boost" && (active || tonAds.ready || limited) ? boostLabel
-      : kind === "plate" && plateReady ? (plateFull ? "Ждёт свободного места в гараже" : "Забрать в гараж")
-      : kind === "plate" && plateUsed ? "Сегодня уже получен"
+    const label = kind === "activate" ? boostLabel
+      : kind === "plate" ? (plateFull ? "Ждёт свободного места в гараже" : "Забрать в гараж")
       : kind === "offline" && tonAds.offlineUsed ? "Монеты уже удвоены"
       : tonAdsBusy ? "Проверяем…"
-      : waiting ? "Ожидаем подтверждение просмотра"
-      : kind === "plate" ? "За просмотр рекламы · раз в день"
+      : waiting ? "Ожидаем подтверждение задания"
       : kind === "offline" ? `📺 Удвоить за рекламу · +${fmt((tgOffline?.coins || 0) * 2)} 💰`
-      : boostLabel;
-    b.classList.toggle("green", !b.disabled && (kind === "boost" && tonAds.ready || kind === "plate" && plateReady));
+      : canEarnBoost && canEarnPlate ? "Просмотр — доход ×2 · подписка — блатной номер"
+      : canEarnBoost ? "Доход ×2 за просмотр"
+      : canEarnPlate ? "Блатной номер за подписку"
+      : "Доступные награды уже получены или ждут активации";
+    b.classList.toggle("green", !b.disabled && (kind === "activate" || kind === "plate"));
     const detail = b.querySelector(".ad-offer-detail") || b;
     if (detail.textContent !== label) detail.textContent = label;
   });
@@ -2663,6 +2666,10 @@ async function refreshTonAds(action = "status", kind) {
   renderPills();
   if (srvOK && ((reply?.offlineReceipt && !S.paid.got.includes(reply.offlineReceipt)) ||
     (reply?.plateReceipt && S.plates.length < slots() && !S.paid.got.includes(reply.plateReceipt)))) claimPaid(1);
+  if (Platform.adReturn && reply?.awaitingConfirmation && !reply.ready && !reply.plateReceipt && !reply.offlineReceipt && !tonAdsReturnNotice) {
+    tonAdsReturnNotice = true;
+    toast("TON Ads ещё проверяет задание. Подтверждённая награда появится автоматически.");
+  }
   if (action === "status") return;
   if (!reply) return toast("Не удалось связаться с сервером рекламы. Попробуй ещё раз.");
   if (reply.activated) {
@@ -3495,9 +3502,9 @@ const ACTS = {
   gateGo: () => { Platform.openLink("https://t.me/blatnoynomer_tg"); Platform.track("gate_go"); }, gateCheck: () => gateCheck(true),
   tonAds: d => {
     if (!tonAds?.enabled) return;
-    if (d.kind === "plate" && tonAds.plateReceipt && !S.paid.got.includes(tonAds.plateReceipt)) return claimPaid(1);
+    if (d.kind === "plate") return claimPaid(1);
     if (d.kind === "offline" && !tgOffline) return;
-    if (d.kind === "boost" && tonAds.ready) {
+    if (d.kind === "activate") {
       if (income() > 0 && S.buffUntil <= Date.now()) refreshTonAds("activate");
       return;
     }
