@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101115">
 <title>Блатной номер — магазин гаража</title>
-<link rel="stylesheet" href="scrollbars.css?v=202612051603">
+<link rel="stylesheet" href="scrollbars.css?v=202612051612">
 
 <script>
 if (window.parent !== window && new URLSearchParams(location.search).has('embedded')) document.documentElement.classList.add('in-game');
@@ -163,7 +163,7 @@ dialog.club-modal .dialog-head { --a: #ffd23f; --glow: #b87b14; }
 .club-pill { display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px; background: linear-gradient(90deg, #ffd23f29, #ffb7031f); border: 1px solid #ffd23f88; color: #ffe89c; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
 .club-subnote { margin-top: 6px; font-size: 11.5px; color: var(--muted); }
 .art.club-stage { background: radial-gradient(ellipse at 50% 62%, #ffd23f33, transparent 62%), linear-gradient(150deg, #1d1609, #0c0e15 68%); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 10px 8px 4px; min-height: 146px; }
-.art.club-stage .club-card-bg { position: relative; left: auto; top: auto; width: auto; height: auto; border-radius: 999px; border: 1px solid #ffd23f88; background: linear-gradient(90deg, #2b2009, #12100a 60%, #2a1e08); box-shadow: 0 6px 16px #000c, inset 0 0 10px #ffd23f22; transform: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; margin: 0 36px 0 74px; z-index: 2; }
+.art.club-stage .club-card-bg { position: relative; left: auto; top: auto; width: auto; height: auto; border-radius: 999px; border: 1px solid #ffd23f88; background: linear-gradient(90deg, #2b2009, #12100a 60%, #2a1e08); box-shadow: 0 6px 16px #000c, inset 0 0 10px #ffd23f22; transform: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; margin: 0 36px 0 88px; z-index: 2; }
 .art.club-stage .club-card-bg span { font: 800 9px/1 Arial; letter-spacing: .12em; color: #ffd23f; text-transform: uppercase; }
 .art.club-stage .club-card-bg b { font: 800 10px/1 Arial; color: #fff2c2; }
 .art.club-stage .club-card-bg i { font-style: normal; font-size: 13px; }
@@ -1248,8 +1248,12 @@ if (liveShop) {
         });
       }
       document.querySelector('[data-tab="packs"]').hidden = !packs.some(pack => pack.liveAvailable);
-      if (dialog.open) paintWallet();
-      else paint();
+      if (dialog.open) {
+        paintWallet();
+        const opened = dialog.querySelector('[data-open]');
+        const openItem = opened && catalog.get(opened.dataset.open);
+        if (openItem) openDetail(openItem, opener);
+      } else paint();
       return;
     }
     if (update.type === 'award' && !operation?.busy) {
@@ -1261,6 +1265,7 @@ if (liveShop) {
           return { kind:'plate',series:l1 + l23,digits:d,region:reg,tier,name:`${l1} ${d} ${l23} ${reg}` };
         }
         if (reward.kind === 'cash') return { kind:'coins',name:priceText(reward.amount,'coins') };
+        if (reward.kind === 'club') return { kind:'club',name:`Кортеж-клуб · ${reward.days} дн.` };
         return { kind:'boost',name:`Доход ×2 · ${reward.hours} ч` };
       });
       if (!item || rewards.some(reward => !reward)) return;
