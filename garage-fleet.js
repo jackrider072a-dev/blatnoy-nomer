@@ -38,5 +38,7 @@ window.GARAGE_EXTRA_CARS = [
   ["bentaygaewb","Bentley Bentayga EWB Mulliner",4,1550000],
   ["amgg63w465","Mercedes-AMG G 63 (W465)",4,1450000],
   ["porsche918","Porsche 918 Spyder",5,8700000],
-  ["mclarenp1","McLaren P1",5,9800000]
+  ["mclarenp1","McLaren P1",5,9800000],
+  ["aurus_komendant_club","AURUS Komendant · Клубный",5,9500000],
+  ["maybach_pullman_club","Mercedes-Maybach S 680 Pullman",5,13500000]
 ];
