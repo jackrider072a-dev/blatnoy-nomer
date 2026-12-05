@@ -129,7 +129,8 @@ const GarageMarket = (() => {
     let checkingPayments = false;
     function paidOffers() {
       const offers = {};
-      if (!paymentCatalog?.enabled || S.tut >= 0) return offers;
+      const enabled = paymentCatalog ? paymentCatalog.enabled : Platform.name === 'tg';
+      if (!enabled || S.tut >= 0) return offers;
       const products = globalThis.GARAGE_PRODUCTS || {};
       const owned = new Set([...storeInventory().ownedPlates,...heldKeys()]);
       const add = (key,sku,extra = {}) => {
@@ -146,7 +147,7 @@ const GarageMarket = (() => {
         add('case:' + key,sku);
       }
       for (const key of bundleKeys) {
-        if (key === 'dream_amgone' && !paymentCatalog.dreamAmg) continue;
+        if (key === 'dream_amgone' && paymentCatalog && !paymentCatalog.dreamAmg) continue;
         const sku = 'garage_pack_' + key;
         const pack = products[sku];
         if (!pack) continue;
