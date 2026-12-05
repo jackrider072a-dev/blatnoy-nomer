@@ -740,5 +740,6 @@ if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
   if (dp === "1") setTimeout(() => showClubPromoModal(true), 250);
   if (dp === "2") setTimeout(() => fullModal(), 250);
 }
+window.onModalClosedClubPromo = () => showClubPromoModal(false);
 setTimeout(() => showClubPromoModal(false), 1800);
 })();

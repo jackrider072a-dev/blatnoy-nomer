@@ -2358,6 +2358,7 @@ function closeModal() {
   $("modal").classList.add("hidden"); modalLocked = false; if (miniRun) { miniRun.run = false; miniRun = null; }
   if (dailyAfter) { dailyAfter = false; setTimeout(checkDaily, 400); }
   showVkWelcome();
+  if (window.onModalClosedClubPromo) setTimeout(() => window.onModalClosedClubPromo(), 450);
 }
 $("modal").addEventListener("click", e => { if (e.target === $("modal") && !modalLocked) closeModal(); });
 
