@@ -24,9 +24,9 @@ const AdminPanel = (() => {
         </div>
         ${demo ? '<span class="admin-demo-label">Демоданные</span>' : '<button type="button" class="admx" data-act="closeModal" aria-label="Закрыть панель">×</button>'}
       </div>
-      <div class="admin-nav" role="group" aria-label="Разделы панели">${tabs.map(([key, label]) => `<button type="button" class="admin-tab" data-act="admTab" data-t="${key}" aria-pressed="${key === active}"${demo && key !== "stats" ? ' disabled title="Раздел доступен в игре"' : ""}>${label}</button>`).join("")}</div>
+      <div class="admin-nav" role="group" aria-label="Разделы панели">${tabs.map(([key, label]) => `<button type="button" class="admin-tab" data-act="admTab" data-t="${key}" aria-pressed="${key === active}"${demo && !["stats", "sales"].includes(key) ? ' disabled title="Раздел доступен в игре"' : ""}>${label}</button>`).join("")}</div>
       <div class="admin-content">
-        <div class="admin-title"><h2 id="adminTitle">${title}</h2>${active === "stats" ? '<span>Обновляется при открытии · МСК</span>' : ""}</div>
+        <div class="admin-title"><h2 id="adminTitle">${title}</h2>${active === "stats" || active === "sales" ? `<span>${active === "sales" ? "Холд вывода 21 дн. · МСК" : "Обновляется при открытии · МСК"}</span>` : ""}</div>
         <div id="admBody" class="adm" aria-labelledby="adminTitle"><p class="aload" role="status">Загружаю…</p></div>
       </div>
     </div>`;
@@ -116,6 +116,204 @@ const AdminPanel = (() => {
       <div class="admin-audience"><span>Подписаны на канал <b>${num(p.sub)}</b></span><span>Разрешили сообщения от бота <b>${num(p.cw)}</b></span></div>`;
   }
 
+  const mskDateTime = sec => new Date(sec * 1000).toLocaleString("ru", { timeZone: "Europe/Moscow", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const spanLeft = sec => {
+    if (sec <= 0) return "уже доступно";
+    const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600);
+    if (d > 0) return `${d} дн.${h ? " " + h + " ч" : ""}`;
+    return h > 0 ? `${h} ч` : "меньше часа";
+  };
+  const stageSince = sec => {
+    if (sec == null) return "";
+    if (sec < 900) return "в первые 15 мин";
+    if (sec < 3600) return "за первый час";
+    if (sec < 86400) return "в 1-й день";
+    return `на ${Math.floor(sec / 86400) + 1}-й день`;
+  };
+  const itemCat = id => {
+    if (/^garage_case_|^garage_ref_|^box_/.test(id)) return "Тачки и кейсы";
+    if (/^garage_plate_|^blat$|^legend$|^case_ny$/.test(id)) return "Номера";
+    if (/^garage_club_/.test(id)) return "Клуб";
+    if (/^cos_/.test(id)) return "Оформление и VIP";
+    if (/^starter$|^cash_|^x2$|^garage_pack_|^ny_/.test(id)) return "Наборы и бусты";
+    return "Другое";
+  };
+
+  function sales(j, period, itemNames = {}) {
+    const nowSec = j.now || Math.floor(Date.now() / 1000);
+    const curPeriod = ["7", "30", "all"].includes(period) ? period : (j.period || "all");
+    const hold = j.hold || { availSt: 0, availN: 0, holdSt: 0, holdN: 0, next: null, schedule: [] };
+    const totalHoldPool = (hold.availSt || 0) + (hold.holdSt || 0);
+    const availShare = totalHoldPool ? 100 * hold.availSt / totalHoldPool : 0;
+    const sum = j.summary || { orders: 0, st: 0, payers: 0 };
+    const ref = j.refunds || { n: 0, st: 0 };
+    const pl = j.players || { total: 0, active: 0, fresh: 0 };
+    const basePlayers = curPeriod === "all" ? pl.total : pl.active;
+    const baseLabel = curPeriod === "all" ? "от всех игроков" : `от активных за ${curPeriod} дн.`;
+    const depth = j.depth || { p1: 0, p2: 0, p3: 0, firstSt: 0, firstN: 0, repeatSt: 0, repeatN: 0 };
+    const aov = sum.orders ? Math.round(sum.st / sum.orders) : 0;
+    const arppu = sum.payers ? Math.round(sum.st / sum.payers) : 0;
+    const arpu = basePlayers ? (sum.st / basePlayers).toFixed(1) : "0";
+    const nameOf = id => itemNames[id] || id;
+
+    let cum = hold.availSt || 0;
+    const schedRows = (hold.schedule || []).map(r => {
+      cum += r.st;
+      return `<tr><th scope="row">${dayLabel(r.d)}</th><td>через ${spanLeft(r.unlockAt - nowSec)}</td><td>+${num(r.st)} ★ <small>(${num(r.c)})</small></td><td>${num(cum)} ★</td></tr>`;
+    }).join("");
+
+    const holdBlock = `<div class="admin-overview admin-hold-grid">
+      <section class="admin-card admin-donor admin-hold-card">
+        <div class="admin-card-head"><h3>Вывод звёзд · холд 21 день</h3><span class="adm-badge ok">${num(hold.availN)} пок. готово</span></div>
+        <div class="admin-hold-nums">
+          <div><small>Доступно к выводу</small><div class="admin-donor-value">${num(hold.availSt)} ★</div></div>
+          <div><small>В холде (${num(hold.holdN)} пок.)</small><div class="admin-hold-val">${num(hold.holdSt)} ★</div></div>
+        </div>
+        <div class="admin-track admin-hold-track" aria-hidden="true"><i style="width:${availShare}%"></i></div>
+        <p class="admin-hint">В Telegram звёзды удерживаются 21 день с момента оплаты. Возвраты исключены.</p>
+      </section>
+      <section class="admin-card admin-unlock-card">
+        <h3>Ближайшая разблокировка</h3>
+        ${hold.next
+          ? `<div class="admin-unlock-time">через ${spanLeft(hold.next.at - nowSec)}</div>
+             <p class="admin-unlock-meta"><strong>+${num(hold.next.stars)} ★</strong> (${num(hold.next.count)} пок.) выйдут из холда <b>${mskDateTime(hold.next.at)}</b> МСК</p>`
+          : `<div class="admin-unlock-time muted">${hold.availSt > 0 ? "Всё доступно" : "Пока пусто"}</div>
+             <p class="admin-unlock-meta">${hold.availSt > 0 ? "Все оплаченные звёзды уже прошли 21-дневный холд." : "Новых покупок в холде пока нет."}</p>`}
+        ${schedRows ? `<details class="admin-days"><summary>График разблокировки (${hold.schedule.length} дн.)</summary><table><thead><tr><th scope="col">Дата</th><th scope="col">Осталось</th><th scope="col">Выйдет</th><th scope="col">Итого</th></tr></thead><tbody>${schedRows}</tbody></table></details>` : ""}
+      </section>
+    </div>`;
+
+    const periodBar = `<div class="admin-sales-bar">
+      <span>Период аналитики</span>
+      <div class="admin-period" role="group" aria-label="Период статистики покупок">${periods.map(([key, label]) => `<button type="button" data-act="admSalesPeriod" data-t="${key}" aria-pressed="${curPeriod === key}">${label}</button>`).join("")}</div>
+    </div>`;
+
+    const kpis = [
+      ["Чистая выручка", num(sum.st) + " ★", ref.n ? `возвратов: ${num(ref.n)} (${num(ref.st)} ★)` : "без возвратов"],
+      ["Покупок / платящих", num(sum.orders), `платящих: ${num(sum.payers)} · ${(sum.payers ? (sum.orders / sum.payers).toFixed(2) : "0")} пок./чел`],
+      ["Конверсия (CR)", pct(sum.payers, basePlayers), `${baseLabel} · повтор: ${pct(depth.p2, sum.payers)}`],
+      ["Средний чек", num(aov) + " ★", `ARPPU: ${num(arppu)} ★ · ARPU: ${arpu} ★`]
+    ];
+
+    const fSteps = [
+      ["Игроки в выборке", basePlayers, basePlayers],
+      ["Купили 1+ раз", depth.p1, basePlayers],
+      ["Купили 2+ раз", depth.p2, depth.p1],
+      ["Купили 3+ раз", depth.p3, depth.p2]
+    ];
+    const firstShare = sum.st ? 100 * depth.firstSt / sum.st : 0;
+    const convSection = `<div class="admin-overview">
+      <section class="admin-card">
+        <h3>Глубина конверсии</h3>
+        <p class="admin-hint">Сколько игроков перешли от первой покупки к повторным за период.</p>
+        <ol class="admin-funnel">${fSteps.map(([label, val, prev], i) => `<li>
+          <div class="admin-step"><span>${label}</span><strong>${num(val)}</strong><small>${i ? pct(val, prev) : (basePlayers ? "100%" : "—")}</small></div>
+          <div class="admin-track" aria-hidden="true"><i style="width:${basePlayers ? 100 * val / basePlayers : 0}%"></i></div>
+        </li>`).join("")}</ol>
+      </section>
+      <section class="admin-card">
+        <h3>Первые vs повторные</h3>
+        <p class="admin-hint">Вклад повторных покупок в общую выручку.</p>
+        <div class="adm-split-bar" aria-hidden="true"><i style="width:${firstShare}%"></i><b style="width:${100 - firstShare}%"></b></div>
+        <div class="adm-split-legend">
+          <div><span class="dot c1"></span>Первая покупка<strong>${num(depth.firstSt)} ★</strong><small>${num(depth.firstN)} шт. · ${pct(depth.firstSt, sum.st)}</small></div>
+          <div><span class="dot c2"></span>Повторные<strong>${num(depth.repeatSt)} ★</strong><small>${num(depth.repeatN)} шт. · ${pct(depth.repeatSt, sum.st)}</small></div>
+        </div>
+      </section>
+    </div>`;
+
+    const cDays = j.chartDays || 14;
+    const dList = Array.from({ length: cDays }, (_, i) => j.today - cDays + 1 + i);
+    const dMap = new Map((j.daily || []).map(r => [r.d, r]));
+    const dMax = Math.max(1, ...dList.map(d => dMap.get(d)?.st || 0));
+    const dailyChart = card("Выручка по дням", `<div class="admin-chart" style="grid-template-columns:repeat(${cDays},minmax(0,1fr))" aria-hidden="true">${dList.map((d, i) => {
+      const r = dMap.get(d) || { st: 0, c: 0, payers: 0 };
+      const step = cDays > 16 ? 5 : 3;
+      return `<div class="admin-col" title="${dayLabel(d)} · ${num(r.st)} ★ · ${num(r.c)} пок. · ${num(r.payers)} чел.">
+        <div class="admin-col-space"><div class="admin-col-bar" style="height:${100 * r.st / dMax}%"><i style="flex:1;background:#eab96e"></i></div></div>
+        <small>${i % step === 0 || i === cDays - 1 ? new Date(d * 864e5).getUTCDate() : ""}</small>
+      </div>`;
+    }).join("")}</div>
+    <details class="admin-days"><summary>По дням подробно</summary><table><thead><tr><th scope="col">Дата</th><th scope="col">Выручка</th><th scope="col">Покупок</th><th scope="col">Платящих</th></tr></thead><tbody>
+    ${dList.slice().reverse().map(d => { const r = dMap.get(d) || { st: 0, c: 0, payers: 0 }; return `<tr><th scope="row">${dayLabel(d)}</th><td>${num(r.st)} ★</td><td>${num(r.c)}</td><td>${num(r.payers)}</td></tr>`; }).join("")}
+    </tbody></table></details>`, `Последние ${cDays} дней · ${dayLabel(dList[0])} — ${dayLabel(j.today)}`);
+
+    const stageLabels = ["Первые 15 мин", "15–60 мин", "1–24 часа", "2–3 день", "4–7 день", "После 7 дня"];
+    const stageMap = new Map((j.byStage || []).map(r => [r.stg, r]));
+    const stageRows = stageLabels.map((label, idx) => {
+      const r = stageMap.get(idx) || { c: 0, st: 0, payers: 0, top: [] };
+      return `<div class="adm-stage-row">
+        <div class="adm-stage-head"><span>${label}</span><strong>${num(r.st)} ★ <small>(${pct(r.st, sum.st)})</small></strong><small>${num(r.c)} пок. · ${num(r.payers)} чел.</small></div>
+        <div class="admin-track" aria-hidden="true"><i style="width:${sum.st ? 100 * r.st / sum.st : 0}%;background:${colors[idx % colors.length]}"></i></div>
+        ${r.top?.length ? `<div class="adm-stage-top">${r.top.map(t => `<span>${esc(nameOf(t.item))} <b>×${t.c}</b></span>`).join("")}</div>` : ""}
+      </div>`;
+    }).join("");
+
+    const lvlLabels = ["Ур. 0–2 · Старт", "Ур. 3–5 · Разгон", "Ур. 6–10 · Середина", "Ур. 11–15 · Опытные", "Ур. 16+ · Профи"];
+    const lvlMap = new Map((j.byLevel || []).map(r => [r.b, r]));
+    const lvlRows = lvlLabels.map((label, idx) => {
+      const r = lvlMap.get(idx) || { players: 0, payers: 0, c: 0, st: 0, top: [] };
+      const cr = r.players ? 100 * r.payers / r.players : 0;
+      return `<tr>
+        <th scope="row">${label}${r.top?.length ? `<small>${r.top.map(t => esc(nameOf(t.item)) + " ×" + t.c).join(", ")}</small>` : ""}</th>
+        <td>${num(r.players)}</td>
+        <td><span class="adm-cr ${cr >= 5 ? "hi" : ""}">${pct(r.payers, r.players)}</span><small>${num(r.payers)} чел.</small></td>
+        <td>${num(r.c)}</td>
+        <td><strong>${num(r.st)} ★</strong></td>
+      </tr>`;
+    }).join("");
+
+    const stagesSection = `<div class="admin-overview adm-stages-grid">
+      ${card("На каком этапе после входа покупают", stageRows, "Время от первого запуска игры до момента оплаты.")}
+      ${card("Покупки по уровню игрока", `<div class="adm-ref-scroll adm-lvl-table"><table><thead><tr><th scope="col">Уровень и топ-товары</th><th scope="col">Игроков</th><th scope="col">Конверсия</th><th scope="col">Покупок</th><th scope="col">Выручка</th></tr></thead><tbody>${lvlRows}</tbody></table></div>`, "Текущий уровень игрока в базе и конверсия в покупку.")}
+    </div>`;
+
+    const catAgg = new Map();
+    for (const r of (j.items || [])) {
+      const cat = itemCat(r.item);
+      const cur = catAgg.get(cat) || { cat, c: 0, st: 0 };
+      cur.c += r.c; cur.st += r.st;
+      catAgg.set(cat, cur);
+    }
+    const cats = [...catAgg.values()].sort((a, b) => b.st - a.st);
+    const catBar = cats.length ? `<div class="adm-cat-bar" aria-hidden="true">${cats.map((c, i) => `<i style="flex:${c.st || 1};background:${colors[i % colors.length]}" title="${esc(c.cat)}: ${num(c.st)} ★"></i>`).join("")}</div>
+      <div class="adm-cat-list">${cats.map((c, i) => `<div class="adm-cat-row"><span><i style="background:${colors[i % colors.length]}"></i>${esc(c.cat)}</span><strong>${num(c.st)} ★</strong><small>${pct(c.st, sum.st)} · ${num(c.c)} шт.</small></div>`).join("")}</div>` : '<p class="admin-hint">Покупок за период нет.</p>';
+
+    const itemRows = (j.items || []).map(r => `<tr>
+      <th scope="row">${esc(nameOf(r.item))}</th>
+      <td>${num(r.c)}</td>
+      <td>${pct(r.c, sum.orders)}</td>
+      <td><strong>${num(r.st)} ★</strong></td>
+      <td>${pct(r.st, sum.st)}</td>
+      <td>${num(r.payers)}</td>
+    </tr>`).join("");
+
+    const whalesRows = (j.whales || []).map(r => `<li><span>${esc(r.name || "?")}${r.username ? " @" + esc(r.username) : ""}${r.lvl ? ` <small>ур. ${r.lvl}</small>` : ""}</span><strong>${num(r.st)} ★</strong><small>${num(r.c)} пок.</small></li>`).join("");
+
+    const whatSection = `<div class="admin-overview adm-what-grid">
+      ${card("Категории покупок", catBar)}
+      ${card("Топ покупателей", whalesRows ? `<ul class="admin-rank">${whalesRows}</ul>` : '<p class="admin-hint">Данных за период нет.</p>')}
+    </div>
+    ${card("Подробно: что покупают", itemRows ? `<div class="adm-ref-scroll adm-items-table"><table><thead><tr><th scope="col">Товар</th><th scope="col">Шт.</th><th scope="col">Доля шт.</th><th scope="col">Выручка</th><th scope="col">Доля ★</th><th scope="col">Покупателей</th></tr></thead><tbody>${itemRows}</tbody></table></div>` : '<p class="admin-hint">Покупок за период нет.</p>', "", "adm-mt")}`;
+
+    const listRows = (j.list || []).map(r => {
+      const left = (r.unlockAt || (r.at + 21 * 86400)) - nowSec;
+      const holdBadge = r.refunded ? "" : left <= 0 ? `<em class="adm-badge ok">✅ Доступно</em>` : `<em class="adm-badge wait">⏳ ${spanLeft(left)}</em>`;
+      const meta = [esc(r.name || "?") + (r.username ? " @" + esc(r.username) : ""), r.lvl ? `ур. ${r.lvl}` : "", stageSince(r.sinceReg), mskDateTime(r.at)].filter(Boolean).join(" · ");
+      return `<div class="asale ${r.refunded ? "ref" : ""}"><span class="astar">⭐<b>${r.stars}</b></span><div><b>${esc(nameOf(r.item))} ${holdBadge}</b><small>${meta}</small></div>
+        ${r.refunded ? `<em class="atag">возвращено</em>` : `<button class="btn sm alt" data-act="admRefund" data-id="${escapeHTMLSafe(r.id)}">↩ Вернуть</button>`}</div>`;
+    }).join("");
+
+    return `${holdBlock}${periodBar}
+      <div class="admin-metrics">${kpis.map(([name, val, det]) => `<div class="admin-metric"><span>${name}</span><strong>${val}</strong><small>${det}</small></div>`).join("")}</div>
+      ${convSection}
+      ${dailyChart}
+      ${stagesSection}
+      ${whatSection}
+      <div class="adm-mt">${card(`Последние покупки (${(j.list || []).length})`, listRows || '<p class="admin-hint">Покупок за этот период нет.</p>', "«Вернуть» отдаёт звёзды игроку. Сама покупка в игре у него остаётся.")}</div>`;
+  }
+  const escapeHTMLSafe = v => esc(v);
+
   function setPeriod(container, funnel, period) {
     if (!container || !funnel || !periods.some(([key]) => key === period)) return false;
     container.innerHTML = funnelHTML(funnel, period);
@@ -123,5 +321,5 @@ const AdminPanel = (() => {
     return true;
   }
 
-  return { shell, overview, setPeriod };
+  return { shell, overview, sales, setPeriod };
 })();

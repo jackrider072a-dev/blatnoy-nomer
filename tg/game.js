@@ -3267,13 +3267,20 @@ function questChest() {
 
 // ----- админка (только владелец): кнопка видна, если сервер в hello ответил admin; все данные отдаёт /api/admin, который проверяет ID.
 // Тексты без L(): админка только для владельца, на русском.
-let isAdmin = false, admTab = "stats", admPeriod = "all", admFunnel = null;
+let isAdmin = false, admTab = "stats", admPeriod = "all", admSalesPeriod = "all", admFunnel = null;
 // раздел-карточка админки: иконка, заголовок, пояснение и содержимое
 const admSec = (ico, title, body, hint = "", cls = "") => `<section class="asec ${cls}"><div class="asec-h"><span>${ico}</span><b>${title}</b></div>${hint ? `<p class="asec-hint">${hint}</p>` : ""}${body}</section>`;
 const admEmpty = s => `<p class="aempty">${s}</p>`;
 let admQ = "";                                         // последний поиск игроков — чтобы вернуться к нему из чужого гаража
-const ITEM_NAME = { starter: "Набор новичка", cash_s: "Пачка денег", blat: "Блатной номер", cash_l: "Чемодан денег", legend: "Легенда", x2: "Доход ×2 навсегда", cos_vip: "👑 Хозяин района", cos_all: "🎨 Всё оформление" };
+const ITEM_NAME = {
+  starter: "Набор новичка", cash_s: "Пачка денег", blat: "Блатной номер", cash_l: "Чемодан денег",
+  legend: "Легенда", x2: "Доход ×2 навсегда", box_star: "Звёздный контейнер",
+  cos_vip: "👑 Хозяин района", cos_all: "🎨 Всё оформление",
+  ny_mand: "🍊 Мешок мандаринов", case_ny: "🎅 Кейс Деда Мороза", box_ny: "📦 Праздничный контейнер",
+  ny_set: "🎁 Новогодний набор", ny_gold: "🌟 Золотой календарь", ny_sani: "🛷 Сани Деда Мороза"
+};
 COS_PAID().forEach(([k, x]) => { if (x.st) ITEM_NAME["cos_" + k + "_" + x.id] = "🎨 " + x.n; });
+Object.entries(globalThis.GARAGE_PRODUCTS || {}).forEach(([k, x]) => { if (x && x.title) ITEM_NAME[k] = x.title; });
 const admDate = s => { const d = new Date(s * 1000); return d.toLocaleDateString("ru", { day: "2-digit", month: "2-digit" }) + " " + d.toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" }); };
 const admAgo = s => { const m = Math.floor((Date.now() / 1000 - s) / 60); return m < 2 ? "сейчас" : m < 60 ? m + " мин назад" : m < 1440 ? Math.floor(m / 60) + " ч назад" : Math.floor(m / 1440) + " д назад"; };
 const admBody = h => { const el = $("admBody"); if (el) el.innerHTML = h; };
@@ -3288,14 +3295,15 @@ function openAdmin(t) {
   if (admTab === "referrals") return admReferrals();
   if (admTab === "promo") return admPromo();
   const want = admTab, body = $("admBody");
-  Platform.admin(want).then(j => {
+  Platform.admin(want, want === "sales" ? { period: admSalesPeriod } : undefined).then(j => {
     if ($("admBody") !== body || $("modal").classList.contains("hidden")) return;
     if (!j || !j.ok) return admFail(j);
     if (want === "stats") {
       admFunnel = j.funnel;
       return admBody(AdminPanel.overview(j, admPeriod, ITEM_NAME));
     }
-    admBody(want === "ret" ? admRetHTML(j) : admSalesHTML(j.list));
+    if (want === "sales") return admBody(AdminPanel.sales(j, admSalesPeriod, ITEM_NAME));
+    admBody(admRetHTML(j));
   });
 }
 function admReferrals(q = "", page = 0) {
@@ -3527,6 +3535,7 @@ const ACTS = {
   refLater: () => { referralPrompt = false; if (tab === "garage") renderGarage(); },
   admin: () => openAdmin(), admTab: d => openAdmin(d.t), admCheat: d => admCheat(d.k),
   admPeriod: d => { if (AdminPanel.setPeriod($("adminFunnel"), admFunnel, d.t)) admPeriod = d.t; },
+  admSalesPeriod: d => { admSalesPeriod = ["7", "30", "all"].includes(d.t) ? d.t : "all"; openAdmin("sales"); },
   admSearch: () => admPlayers(($("admQ") || {}).value || ""),
   admRefSearch: () => admReferrals($("admRefQuery")?.value || ""),
   admRefPage: d => admReferrals($("admRefQuery")?.value || "", Number(d.page)),
