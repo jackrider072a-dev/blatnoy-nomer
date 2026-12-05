@@ -163,7 +163,8 @@ function clubFullHint() {
 }
 function showClubPromoModal(force = false) {
   if (!isTgOrLocal() || clubActive()) return false;
-  if (!force && (S.tut >= 0 || (S.paid?.clubPromo || 0) >= 1 || D().payoutCars < 1)) return false;
+  if (!force && (S.tut >= 0 || (S.paid?.clubPromo || 0) >= 1)) return false;
+  if (!force && $("modal") && !$("modal").classList.contains("hidden")) return false;
   S.paid.clubPromo = Math.max(S.paid.clubPromo || 0, 1);
   S.paid.clubPromoAt = Date.now();
   save();
@@ -739,4 +740,5 @@ if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
   if (dp === "1") setTimeout(() => showClubPromoModal(true), 250);
   if (dp === "2") setTimeout(() => fullModal(), 250);
 }
+setTimeout(() => showClubPromoModal(false), 1800);
 })();
