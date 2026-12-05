@@ -545,6 +545,8 @@ small{color:var(--dim);font-size:11px}
 .pcard{background:linear-gradient(135deg,var(--f1),var(--f2));border:2px solid var(--f1);border-radius:18px;padding:14px;text-align:left;margin:6px 0 10px;position:relative;overflow:hidden;box-shadow:0 6px 24px #0007}
 .pcard::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,#ffffff14 45%,transparent 60%);pointer-events:none}
 .pcard.f-vip,.pcard.f-gold{box-shadow:0 0 22px color-mix(in srgb,var(--f1) 60%,transparent)}
+.pcard.f-cortege{background:radial-gradient(circle at 88% 15%,#ffd23f33,transparent 48%),linear-gradient(135deg,#2a1f08,#0e0f16 56%,#1e1606);border:2px solid #ffd23f;box-shadow:0 0 0 1px #ffd23f55,0 0 28px #ffd23f4d}
+.pbadge-club{background:linear-gradient(90deg,#ffd23f33,#ffb70326)!important;border:1px solid #ffd23f99!important;color:#ffe89c!important;font-weight:800}
 .pcard.f-vip::after,.pcard.f-gold::after,.pcard.f-ice::after,.pcard.f-neon::after{background:linear-gradient(115deg,transparent 30%,#ffffff30 45%,transparent 60%);background-size:250% 100%;animation:pshine 3.5s linear infinite}
 @keyframes pshine{0%{background-position:150% 0}100%{background-position:-100% 0}}
 .ptop{display:flex;gap:12px;align-items:center}

@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Блатной номер</title>
-<script>window.CARS_CLEAN = 1; window.CARS_NOBRAND = 1; window.VK_PAY = 1</script><script src="vk-car-names.js?v=202611281402"></script><script>if (/tgWebAppData=|tgWebAppVersion=/.test(location.hash)) location.replace(location.pathname.replace(/\/?(index\.html)?$/, "/") + "tg/" + location.search + location.hash)</script>
-<link rel="stylesheet" href="style.css?v=202611281402">
-<link rel="stylesheet" href="scrollbars.css?v=202611281402">
-<link rel="stylesheet" href="cars.css?v=202611281402">
-<link rel="stylesheet" href="ny.css?v=202611281402">
-<link rel="stylesheet" href="garage.css?v=202611281402">
+<script>window.CARS_CLEAN = 1; window.CARS_NOBRAND = 1; window.VK_PAY = 1</script><script src="vk-car-names.js?v=202612051549"></script><script>if (/tgWebAppData=|tgWebAppVersion=/.test(location.hash)) location.replace(location.pathname.replace(/\/?(index\.html)?$/, "/") + "tg/" + location.search + location.hash)</script>
+<link rel="stylesheet" href="style.css?v=202612051549">
+<link rel="stylesheet" href="admin.css?v=202612051549">
+<link rel="stylesheet" href="scrollbars.css?v=202612051549">
+<link rel="stylesheet" href="cars.css?v=202612051549">
+<link rel="stylesheet" href="ny.css?v=202612051549">
+<link rel="stylesheet" href="garage.css?v=202612051549">
 </head>
 <body>
 <div id="bg"></div>
@@ -32,6 +33,25 @@
   <main id="main">
     <!-- КУПИТЬ -->
     <section class="tab on" id="tab-buy">
+      <div id="tonAdsOffers">
+        <button class="btn ad-offer ad-offer-boost hidden" data-act="tonAds" data-kind="boost" type="button">
+          <span class="ad-offer-icon" aria-hidden="true"><i></i></span>
+          <span class="ad-offer-copy"><strong>Задания за бонусы</strong><small class="ad-offer-detail">Просмотр — доход ×2 · подписка — блатной номер</small></span>
+          <span class="ad-offer-arrow" aria-hidden="true">›</span>
+        </button>
+        <small class="tonads-hint">Выдача приза может занять до часа.</small>
+        <button class="btn ad-offer ad-offer-boost hidden" data-act="tonAds" data-kind="activate" type="button">
+          <span class="ad-offer-icon" aria-hidden="true"><i></i></span>
+          <span class="ad-offer-copy"><strong>Доход ×2 на 5 минут</strong><small class="ad-offer-detail">Активировать бонус</small></span>
+          <span class="ad-offer-arrow" aria-hidden="true">›</span>
+        </button>
+        <button class="btn ad-offer ad-offer-plate hidden" data-act="tonAds" data-kind="plate" type="button">
+          <span class="ad-offer-icon" aria-hidden="true"><b>777</b></span>
+          <span class="ad-offer-copy"><strong>Блатной номер</strong><small class="ad-offer-detail">За подписку · раз в день</small></span>
+          <span class="ad-offer-arrow" aria-hidden="true">›</span>
+        </button>
+        <p id="tonAdsPending" class="tonads-status hidden" role="status">Ждём подтверждение от TON Ads. Можно продолжать играть.</p>
+      </div>
       <div class="stage" id="stage">
         <div class="tier t0" id="tier">Бланк номера</div>
         <div id="plateBox"></div>
@@ -99,15 +119,16 @@
     <div class="tk-choice" hidden><button type="button" data-choice="open">Посмотреть набор</button><button type="button" data-choice="skip">Играть дальше</button></div></div>
     <button class="tk-next" data-i18n>Дальше ▸</button><button class="tk-skip" data-i18n>Пропустить обучение</button></div></div>
 
-<script src="i18n.js?v=202611281402"></script>
-<script src="platform.js?v=202611281402"></script>
-<script src="bg-city.js?v=202611281402"></script>
-<script src="game.js?v=202611281402"></script>
-<script src="garage-fleet.js?v=202611281402"></script><script src="cars.js?v=202611281402"></script>
-<script src="garage.js?v=202611281402"></script>
+<script src="i18n.js?v=202612051549"></script>
+<script src="platform.js?v=202612051549"></script>
+<script src="bg-city.js?v=202612051549"></script>
+<script src="admin.js?v=202612051549"></script>
+<script src="game.js?v=202612051549"></script>
+<script src="cars.js?v=202612051549"></script>
+<script src="garage.js?v=202612051549"></script>
 <script>GarageUI.mount();</script>
-<script src="garage-products.js?v=202611281402"></script><script src="garage-store.js?v=202611281402"></script>
-<script>GarageMarket.mount('shop.html?v=202611281402');</script>
-<script src="ny.js?v=202611281402"></script>
+<script src="garage-store.js?v=202612051549"></script>
+<script>GarageMarket.mount('shop.html?v=202612051549');</script>
+<script src="ny.js?v=202612051549"></script>
 </body>
 </html>

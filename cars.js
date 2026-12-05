@@ -60,9 +60,11 @@ const NOBRAND = !!window.CARS_NOBRAND, CLEAN = !!window.CARS_CLEAN;
 if (NOBRAND) {
   CARS.forEach(c => { if (!c.ny) { c.n = window.VK_CAR_NAMES?.[c.k] || "Машина"; Lprops(c, "n"); } });
 }
-const IMGV = 4;                                            // поменяли фото — увеличь, чтобы Telegram не показывал старые из кэша
+const IMGV = 5;                                            // поменяли фото — увеличь, чтобы Telegram не показывал старые из кэша
+const clubArt = c => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300"><defs><radialGradient id="cg" cx=".5" cy=".55" r=".55"><stop offset="0" stop-color="#ffd23f" stop-opacity=".45"/><stop offset="1" stop-color="#1a1204" stop-opacity="0"/></radialGradient></defs><rect width="640" height="300" rx="22" fill="#120e07"/><ellipse cx="320" cy="165" rx="290" ry="125" fill="url(#cg)"/><text x="320" y="138" font-size="72" text-anchor="middle">👑</text><text x="320" y="192" font-family="Arial,sans-serif" font-weight="800" font-size="24" fill="#ffe89c" text-anchor="middle">${c.n}</text><text x="320" y="226" font-family="Arial,sans-serif" font-weight="700" font-size="14" fill="#ffd23f" letter-spacing="3" text-anchor="middle">CORTEGE CLUB · EXCLUSIVE</text></svg>`);
 const nyArt = c => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300"><defs><radialGradient id="g" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="${RC[c.r].c}" stop-opacity=".55"/><stop offset="1" stop-color="${RC[c.r].c}" stop-opacity="0"/></radialGradient></defs><ellipse cx="320" cy="160" rx="300" ry="140" fill="url(#g)"/><text x="320" y="210" font-size="170" text-anchor="middle">${c.ico}</text><text x="190" y="90" font-size="44" text-anchor="middle" fill="#fff" opacity=".8">❄</text><text x="470" y="120" font-size="32" text-anchor="middle" fill="#fff" opacity=".6">❄</text></svg>`);
-const img = k => CK[k] && CK[k].ny && !NY_PHOTO.has(k) ? nyArt(CK[k]) : `cars/${k}.webp?v=${IMGV}${CLEAN ? "c" : ""}`;   // у фото без логотипов своя метка — кэш не подсунет старые с логотипами
+const CLUB_CARS = new Set(["aurus_komendant_club"]);
+const img = k => k === "maybach_pullman_club" ? `cars/maybach_pullman_club.webp?v=${IMGV}` : CLUB_CARS.has(k) ? clubArt(CK[k]) : CK[k] && CK[k].ny && !NY_PHOTO.has(k) ? nyArt(CK[k]) : `cars/${k}.webp?v=${IMGV}${CLEAN ? "c" : ""}`;   // у фото без логотипов своя метка — кэш не подсунет старые с логотипами
 // авторы фото (Wikimedia Commons): ключ — [автор, лицензия]
 const CREDITS = { granta: ["Ilya Plekhanov", "CC BY-SA 4.0"], logan: ["Mihnea Lazăr", "CC BY-SA 4.0"], solaris: ["Kevauto", "CC BY-SA 4.0"], rio: ["Vauxford", "CC BY-SA 4.0"],
   polo: ["M 93", "CC BY-SA 3.0 DE"], vesta: ["Throwawayacc222", "CC0"], octavia: ["Mike-fiesta", "CC BY-SA 4.0"], passat: ["M 93", "CC BY-SA 3.0 DE"], mazda6: ["Vauxford", "CC BY-SA 4.0"],
@@ -111,8 +113,11 @@ function D() {
   return S.dc;
 }
 // ---------- места в гараже: сначала 3, расширение за монеты по одному месту до 15 ----------
+const isTgOrLocal = () => Platform.name === "tg" || (Platform.name !== "vk" && Platform.name !== "ya" && (location.hostname === "127.0.0.1" || location.hostname === "localhost" || location.protocol === "file:"));
+const clubActive = () => isTgOrLocal() && ((S.paid?.clubUntil || 0) > Date.now() || ((location.hostname === "127.0.0.1" || location.hostname === "localhost") && new URLSearchParams(location.search).get("demoClub") === "1"));
+const clubDaysLeft = () => Math.max(1, Math.ceil(((S.paid?.clubUntil || 0) - Date.now()) / 86400000));
 const SLOT0 = 3, SLOT_COST = [13000, 27000, 50000, 83000, 130000, 220000, 330000, 530000, 830000, 1300000, 2000000, 3300000];
-const cap = () => SLOT0 + (D().slots || 0), SLOT_MAX = SLOT0 + SLOT_COST.length;
+const cap = () => SLOT0 + (D().slots || 0) + (clubActive() ? 2 : 0), SLOT_MAX = SLOT0 + SLOT_COST.length;
 const isFull = () => D().cars.length >= cap();
 function reserveCarSlot() {
   const d = D();
@@ -122,13 +127,66 @@ const slotCost = () => SLOT_COST[D().slots || 0];   // undefined — уже ма
 const slotBtn = () => slotCost() != null ? `<button class="btn sm" data-act="dcSlot" data-cost="${slotCost()}">${L("🅿️ +1 место — {0} 💰", fmt(slotCost()))}</button>` : `<small class="dc-slmax">${L("Максимум — {0} мест", SLOT_MAX)}</small>`;
 function garageBar() {
   const n = D().cars.length, c = cap();
-  const cells = Array.from({ length: SLOT_MAX }, (_, i) => `<i class="${i < Math.min(n, c) ? "car" : i < c ? "free" : "lk"}"></i>`).join("");
-  return `<div class="card dc-slots${n >= c ? " full" : ""}"><div class="dc-slt">${L("🅿️ Места в гараже:")} <b>${n}/${c}</b>${n >= c ? `<span>${L("гараж полон")}</span>` : ""}</div>
-    <div class="dc-slbar">${cells}</div>${slotBtn()}</div>`;
+  const cells = Array.from({ length: Math.max(SLOT_MAX, c) }, (_, i) => `<i class="${i < Math.min(n, c) ? "car" : i < c ? "free" : "lk"}"></i>`).join("");
+  const dailyReady = clubActive() && Date.now() - (S.paid?.clubDailyAt || 0) >= 86400000;
+  const dailyBtn = clubActive() ? (dailyReady
+    ? `<button class="btn sm green" style="margin-top:6px" data-act="dcClubDaily">${L("👑 Забрать ежедневный элитный бланк")}</button>`
+    : `<small class="dc-slmax" style="display:block;margin-top:4px">${L("👑 Дневной элитный бланк получен · следующий через {0} ч", Math.max(1, Math.ceil((86400000 - (Date.now() - (S.paid?.clubDailyAt || 0))) / 3600000)))}</small>`) : "";
+  return `<div class="card dc-slots${n >= c ? " full" : ""}"><div class="dc-slt">${L("🅿️ Места в гараже:")} <b>${n}/${c}</b>${n >= c ? `<span>${L("гараж полон")}</span>` : ""}${clubActive() ? ` <span class="dc-super-badge">${L("👑 Кортеж-клуб · +2 слота · +15% ({0} дн.)", clubDaysLeft())}</span>` : ""}</div>
+    <div class="dc-slbar">${cells}</div>${slotBtn()}${dailyBtn}</div>${isTgOrLocal() && !clubActive() ? `<div class="dc-club-hero" data-act="dcCase" data-v="pack:convoy_club" role="button" tabindex="0">
+      <div class="dc-club-copy">
+        <span class="dc-super-badge">${L("👑 ТОЛЬКО В TELEGRAM · ЭКСКЛЮЗИВ")}</span>
+        <h3>${L("Закрытый Кортеж-клуб")}</h3>
+        <p>${L("Пульман и Комендант навсегда · +2 слота · +15% дохода · элитный бланк каждый день")}</p>
+        <div class="dc-club-buyrow"><span class="dc-club-cta">${L("Открыть клуб ·")} <del>500</del> 249 ⭐</span><span class="dc-club-sale">${L("50% скидка")}</span></div>
+      </div>
+      <div class="dc-club-art" aria-hidden="true">
+        <div class="dc-club-pass"><span>CORTEGE</span><b>VIP CLUB</b></div>
+        <div class="dc-club-cars">
+          <img class="dc-club-car" src="${encodeURI("Фото новых машин/maybach_pullman_club.webp")}" alt="">
+          <img class="dc-club-car2" src="${encodeURI("Фото новых машин/auruslimo.webp")}" alt="">
+        </div>
+      </div>
+    </div>` : ""}`;
+}
+function clubFullHint() {
+  if (!isTgOrLocal() || clubActive()) return "";
+  return `<div class="dc-club-promo-box">
+    <div class="dc-club-promo-h">${L("👑 Мест не хватает? В Кортеж-клубе сразу +2 слота")}</div>
+    <div class="dc-club-mini-cars">
+      <div class="dc-club-mini-car"><img src="${encodeURI("Фото новых машин/maybach_pullman_club.webp")}" alt=""><span>Maybach Pullman</span></div>
+      <div class="dc-club-mini-car"><img src="${encodeURI("Фото новых машин/auruslimo.webp")}" alt=""><span>AURUS</span></div>
+    </div>
+    <p>${L("Плюс +15% к доходу, −15% на кейсы и рамка «Кортеж». Пробный 3 дня — всего 39 ⭐ (или 30 дн. со скидкой 50% за 249 ⭐).")}</p>
+    <button type="button" class="btn sm dc-club-btn-shine" data-act="dcCase" data-v="pack:convoy_club">${L("👑 Расширить через клуб")}</button>
+  </div>`;
+}
+function showClubPromoModal(force = false) {
+  if (!isTgOrLocal() || clubActive()) return false;
+  if (!force && (S.tut >= 0 || (S.paid?.clubPromo || 0) >= 1 || D().payoutCars < 1)) return false;
+  S.paid.clubPromo = Math.max(S.paid.clubPromo || 0, 1);
+  S.paid.clubPromoAt = Date.now();
+  save();
+  openModal(`<div class="dc-club-modal-promo">
+    <span class="dc-super-badge">${L("👑 НОВИНКА В TELEGRAM · СКИДКА 50%")}</span>
+    <h2>${L("Дядя Валера: открылся Закрытый Кортеж-клуб!")}</h2>
+    <div class="dc-club-promo-cars">
+      <div class="dc-club-showcase"><img src="${encodeURI("Фото новых машин/maybach_pullman_club.webp")}" alt=""><b>Maybach S 680 Pullman</b><small>${L("Суперлегенда · Навсегда")}</small></div>
+      <div class="dc-club-showcase"><img src="${encodeURI("Фото новых машин/auruslimo.webp")}" alt=""><b>AURUS Komendant</b><small>${L("Суперлегенда · Навсегда")}</small></div>
+    </div>
+    <p>${L("«Племяш, в клубе сразу дают обе машины навсегда, +2 места в гараже, +15% к доходу, −15% на кейсы и золотую рамку профиля. Сейчас вход за 249 ⭐ вместо 500 — или попробуй 3 дня за 39 ⭐!»")}</p>
+    <button type="button" class="btn dc-club-btn-shine" data-act="dcCase" data-v="pack:convoy_club">${L("👑 Посмотреть клуб · 50% скидка")}</button>
+    <button type="button" class="btn alt" data-act="closeModal">${L("Позже")}</button>
+  </div>`);
+  return true;
 }
 function fullModal() {
+  if (isTgOrLocal() && !clubActive() && (S.paid?.clubPromo || 0) < 2 && Date.now() - (S.paid?.clubPromoAt || 0) >= 1800000) {
+    S.paid.clubPromo = 2;
+    save();
+  }
   openModal(`<h2>${L("🅿️ Гараж полон")}</h2><p>${L("Все места заняты ({0}/{1}). Продай ненужную тачку или расширь гараж — и открывай контейнеры дальше.", D().cars.length, cap())}</p>
-    ${slotBtn()}<button class="btn alt" data-act="dcGoMy">${L("🚘 К моим тачкам")}</button><button class="btn alt" data-act="closeModal">${L("Закрыть")}</button>`);
+    ${clubFullHint()}${slotBtn()}<button class="btn alt" data-act="dcGoMy">${L("🚘 К моим тачкам")}</button><button class="btn alt" data-act="closeModal">${L("Закрыть")}</button>`);
   refreshDisabled();
 }
 function buySlot() {
@@ -143,7 +201,7 @@ const plateById = id => S.plates.find(p => p.id === id);
 const WINTER = 1.25, NY_PAIR = 2;                         // зимняя ливрея: +25% к доходу; новогодний номер на зимней тачке — пара ×2
 const isWinter = (c, x) => !!(c.ny || (x && x.w));
 const pairK = (c, x, p) => p && p.ny && isWinter(c, x) ? NY_PAIR : p && p.tier === c.r ? PAIR : 1;
-const carMult = (c, x, p) => PM[p.tier] * pairK(c, x, p) * (isWinter(c, x) ? WINTER : 1);
+const carMult = (c, x, p) => PM[p.tier] * pairK(c, x, p) * (isWinter(c, x) ? WINTER : 1) * (clubActive() ? 1.15 : 1);
 function carInc(x) {
   const c = CK[x.k], p = x.pl != null && plateById(x.pl);
   if (!p) return 0;
@@ -168,7 +226,7 @@ function cleanup() {   // номер продали/слили в игре — �
 
 // ---------- встраиваемся в игру ----------
 const _income = income;
-income = function () { return _income() + carsInc(); };   // тачки с номерами дают доход в общую копилку игры
+income = function () { return _income() + carsInc() * (adBoostOn() ? 2 : 1); };   // тачки с номерами дают доход в общую копилку игры
 const _priceIncome = priceIncome;                          // цена бланков и награды заданий считаются от дохода — тачки тоже в нём,
 priceIncome = function () { return _priceIncome() + carsInc(); };   // иначе богач с тачками покупает бланки по цене новичка
 const _renderTab = renderTab;
@@ -248,7 +306,7 @@ function nyOpen(kind) {
 }
 window.DC_NY = { open: nyOpen, photo: img, full: isFull, busy: () => !!(opening || adBoxPending) };
 const storeBox = id => BOXES.find(b => b.id === (id === 'legend' ? 'leg' : id) && Number.isInteger(b.price));
-const storeBoxPrice = (d,b) => freeReady(d,b) ? 0 : b.price;
+const storeBoxPrice = (d,b) => freeReady(d,b) ? 0 : clubActive() ? Math.round(b.price * 0.85 / 100) * 100 : b.price;
 window.DC_STORE = {
   coins(id) {
     const b = storeBox(id);
@@ -547,18 +605,43 @@ function renderMy(flyId) {
   $("dcBody").innerHTML = garageBar() + (own.length ? `<div class="dc-filters"><button class="${d.filt < 0 ? "on" : ""}" data-act="dcFilt" data-r="-1">${L("Все · {0}", own.length)}</button>${RC.map((r, i) => { const n = own.filter(o => o.c.r === i).length; return n ? `<button class="${d.filt === i ? "on" : ""}" style="--c:${r.c}" data-act="dcFilt" data-r="${i}"><i></i>${r.n} · ${n}</button>` : ""; }).join("")}</div>` +
     list.map(({ x, c, inc }) => {
       const p = x.pl != null ? plateById(x.pl) : null, pk = pairK(c, x, p), pair = pk > 1;
+      const needPair = !pair && c.r >= 2;
       return `<div class="dc-card${inc ? "" : " idle"}" style="--rc:${RC[c.r].c}" id="dcc${x.id}"><span class="dc-tag">${RC[c.r].tag}</span>${carView(c, x, flyId === x.id)}
-        <div class="dc-crow"><div class="t"><b>${c.n}</b>${p ? `<small>${L("+{0}/30 сек", fmt(inc * PAY_SEC))}${pair ? " · ×" + pk : ""}${isWinter(c, x) ? " · " + L("❄️ +25%") : ""}</small>` : `<small class="no">${L("🚫 без номера — не зарабатывает")}</small>`}</div>
+        <div class="dc-crow"><div class="t"><b>${c.n}</b>${p ? `<small>${L("+{0}/30 сек", fmt(inc * PAY_SEC))}${pair ? " · ×" + pk : ""}${isWinter(c, x) ? " · " + L("❄️ +25%") : ""}</small>` : `<small class="no">${L("🚫 без номера — не зарабатывает")}</small>`}${needPair ? `<button type="button" class="dc-need-pair" data-act="dcPick" data-id="${x.id}">${L("✨ Подобрать пару ×1.5")}</button>` : ""}</div>
         <button class="btn sm${p ? " alt" : " green"}" data-act="dcPick" data-id="${x.id}">🔢 ${p ? L("Сменить") : L("Номер")}</button></div>
         <div class="dc-acts"><button class="dc-act${d.show === x.id ? " on" : ""}" data-act="dcShow" data-id="${x.id}">${d.show === x.id ? L("✓ Стоит в профиле") : L("👤 В профиль")}</button>${starterProtected(d, x) ? `<small>${L("Продажа после первой выплаты")}</small>` : `<button class="dc-act sell" data-act="dcSell" data-id="${x.id}">${L("Продать за {0} 💰", fmt(c.p * SELL))}</button>`}</div></div>`;
     }).join("") : `<div class="dc-empty">${L("Тачек пока нет — открой контейнер в магазине.")}</div>`);
   fitPlates($("dcBody")); refreshDisabled();
+  showClubPromoModal(false);
 }
 function pickPlate(id) {
   const x = D().cars.find(v => v.id === id), c = CK[x.k];
   const on = new Map(D().cars.filter(v => v.pl != null).map(v => [v.pl, v]));
   const list = S.plates.slice().sort((a, b) => b.tier - a.tier || b.val - a.val).slice(0, 60);
+  const curP = x.pl != null ? plateById(x.pl) : null;
+  const hasPairNow = curP && pairK(c, x, curP) > 1;
+  const hasMatchingInGarage = list.some(p => p.tier === c.r);
+  const hasShop = !!document.querySelector('nav button[data-tab="shop"]');
+  const showUpsell = !hasPairNow && (Platform.canPay || hasShop);
+  const stdKey = c.r >= 4 ? "sevens" : "platepick";
+  const stdTitle = c.r >= 4 ? L("Три семёрки (Легенда)") : L("Номер на выбор (А 777 АА 77)");
+  const stdPrice = (c.r >= 4 ? priceOf("garage_case_sevens", 29) : priceOf("garage_plate_0", 25)) || (c.r >= 4 ? "29 ⭐" : "25 ⭐");
+  const superPrice = priceOf("garage_case_gov97", 69) || "69 ⭐";
+  const upsellHTML = showUpsell ? `<div class="dc-pair-upsell">
+    <div class="dc-upsell-h">${hasMatchingInGarage ? L("⚡ Хочешь максимум дохода с этой тачки?") : L("⚡ В гараже нет парного номера к {0}", c.n)}</div>
+    <button type="button" class="dc-pick-super" data-act="dcCase" data-v="gov97">
+      <span class="dc-super-badge">${L("👑 СУПЕРЛЕГЕНДА · МАКСИМУМ ×4")}</span>
+      <strong>${L("А 001 / 007 / 777 / 999 МР 97")}</strong>
+      <small>${L("Самый статусный суперблатной номер — бустит любую машину")}</small>
+      <em>${superPrice}</em>
+    </button>
+    <button type="button" class="dc-pick-opt" data-act="dcCase" data-v="${stdKey}">
+      <span>${stdTitle}</span>
+      <b>${stdPrice}</b>
+    </button>
+  </div>` : "";
   openModal(`<h2>${L("🔢 Номер на {0}", c.n)}</h2><p style="font-size:12px;color:var(--dim);margin:0">${L("Идеально подходит {0} номер — доход ×1.5", `<b style="color:${RC[c.r].c}">${TIERS[c.r].name}</b>`)}</p>
+    ${upsellHTML}
     <div class="dc-pick">${list.length ? list.map(p => { const m = carMult(c, x, p), pk = pairK(c, x, p), other = on.get(p.id);
       return `<div class="item${x.pl === p.id ? " cur" : ""}" data-act="dcHang" data-id="${id}" data-p="${p.id}">${plateHTML(p)}<div class="info"><b style="color:${TIERS[p.tier].color}">${TIERS[p.tier].name}</b><br>${other && other.id !== id ? L("сейчас на {0}", CK[other.k].n) : x.pl === p.id ? L("висит сейчас") : ""}</div>
         <div class="dc-mult">${L("+{0}/30 сек", fmt(c.base * m * PAY_SEC))}${pk > 1 ? `<small>${pk === NY_PAIR ? L("🎄 ×2") : L("💎 пара")}</small>` : ""}</div></div>`; }).join("") : `<div class="dc-empty">${L("В гараже нет номеров — купи бланки на вкладке «Номера»")}</div>`}</div>
@@ -630,6 +713,13 @@ Object.assign(ACTS, {
     sellCar(+d.id); renderCars();
   },
   dcFilt: d => { D().filt = +d.r; renderMy(); },
+  dcClubDaily: () => {
+    if (!clubActive() || Date.now() - (S.paid?.clubDailyAt || 0) < 86400000) return;
+    S.paid.clubDailyAt = Date.now();
+    save();
+    openTab("buy");
+    buy("elite", true);
+  },
   dcCredits: () => openModal(`<h2>📷 Авторы фото</h2><p>Фото машин — с Wikimedia Commons, по свободным лицензиям. Фон убран, номера на фото стёрты. Марки и модели принадлежат их владельцам, игра с ними не связана.</p>
     <div class="dc-cred">${CARS.map(c => `<div><b>${escapeHTML(c.n)}</b> — ${escapeHTML(CREDITS[c.k][0])}, ${CREDITS[c.k][1]}</div>`).join("")}</div>
     <button class="btn alt" data-act="closeModal">Закрыть</button>`),
@@ -644,4 +734,9 @@ document.addEventListener("wheel", e => {
 }, { passive: false });
 let preloaded = false;                                     // фото грузим при первом заходе во вкладку, чтобы рулетка не была пустой (не нагружаем старт игры)
 function preload() { if (preloaded) return; preloaded = true; CARS.forEach(c => { const i = new Image(); i.src = img(c.k); }); }
+if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+  const dp = new URLSearchParams(location.search).get("demoPromo");
+  if (dp === "1") setTimeout(() => showClubPromoModal(true), 250);
+  if (dp === "2") setTimeout(() => fullModal(), 250);
+}
 })();

@@ -361,6 +361,8 @@ const TG_ADAPTER = (() => {
     openLink(url) { try { /^https:\/\/t\.me\//.test(url) ? tg.openTelegramLink(url) : tg.openLink(url); } catch (e) { window.open(url, "_blank"); } },
     // hello → { sub: подписан на канал, notify: боту можно писать } или null; checkSub → true/false, null — проверить нельзя
     hello: () => api("/api/hello"),
+    tonAds: (action, data) => api("/api/tonads", { action, ...data }),
+    get adReturn() { return tg?.initDataUnsafe?.start_param === "ad_bonus"; },
     checkSub: () => api("/api/sub").then(j => j && j.sub),
     // состояние для напоминаний; text/plain + keepalive — дойдёт и при закрытии игры, без предварительного запроса CORS
     state(obj) {
@@ -393,7 +395,7 @@ const TG_ADAPTER = (() => {
     buy: item => api("/api/invoice", { item }).then(j => !j || !j.link ? "noserver" :
       new Promise(res => { try { tg.openInvoice(j.link, st => res(st)); } catch (e) { res("failed"); } })),
     // оплаченные, но ещё не выданные покупки: [{ id, item }]; null — сервер недоступен
-    claim: acked => api("/api/claim", { delivery: "ack", acked, shopVersion: globalThis.GARAGE_PRODUCTS ? 2 : 0 }).then(j => j ? Object.assign(j.items || [], { ev: j.ev }) : null),   // ev — событие из админки (×доход/×удача)
+    claim: (acked, adDelivery) => api("/api/claim", { delivery: "ack", acked, adDelivery, refVersion: 1, shopVersion: globalThis.GARAGE_PRODUCTS ? 2 : 0 }).then(j => j ? Object.assign(j.items || [], { ev: j.ev }) : null),   // ev — событие из админки (×доход/×удача)
     ...storage
   };
 })();
@@ -440,6 +442,8 @@ const Platform = (() => {
     happytime() { if (a.happytime) a.happytime(); },
     openLink(url) { if (a.openLink) a.openLink(url); else window.open(url, "_blank"); },
     hello: () => a.hello ? a.hello() : Promise.resolve(null),
+    tonAds: (action, data) => a.tonAds ? a.tonAds(action, data) : Promise.resolve(null),
+    get adReturn() { return !!a.adReturn; },
     checkSub: () => a.checkSub ? a.checkSub() : Promise.resolve(null),
     state(obj) { if (a.state) a.state(obj); },
     askNotify: () => a.askNotify ? a.askNotify() : Promise.resolve(false),
@@ -450,7 +454,7 @@ const Platform = (() => {
     buy: item => a.buy ? a.buy(item) : Promise.resolve("noserver"),
     vkPostTasks: (action, task) => a.postTasks ? a.postTasks(action, task) : Promise.resolve({ ok: false, error: "disabled" }),
     openVkPost: (owner, post) => a.openPost?.(owner, post),
-    claim: acked => a.claim ? a.claim(acked) : Promise.resolve(null),
+    claim: (acked, adDelivery) => a.claim ? a.claim(acked, adDelivery) : Promise.resolve(null),
     garageStoreCatalog() {
       if (!globalThis.GARAGE_PRODUCTS || !a.canPay) return Promise.resolve(null);
       if (a.name === "ya") return Promise.resolve({enabled:true,dreamAmg:true});

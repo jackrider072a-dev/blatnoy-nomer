@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101115">
 <title>Блатной номер — магазин гаража</title>
-<link rel="stylesheet" href="scrollbars.css?v=202612012108">
+<link rel="stylesheet" href="scrollbars.css?v=202612051549">
 
 <script>
 if (window.parent !== window && new URLSearchParams(location.search).has('embedded')) document.documentElement.classList.add('in-game');
@@ -158,6 +158,33 @@ dialog::backdrop { background: #090a10d9; backdrop-filter: blur(5px); }
 .contents strong { font-size: 13px; margin-left: auto; white-space: nowrap; }
 .contents .plate { flex:none; font-size:clamp(11px,3.5vw,15px); }
 .contents .choose-plate { margin-left:auto; min-width:64px; white-space:nowrap; }
+dialog.club-modal { border: 1.5px solid #ffd23f99; box-shadow: 0 0 36px #ffd23f33; background: radial-gradient(circle at 80% 0%, #ffd23f1a, transparent 52%), #11131b; }
+dialog.club-modal .dialog-head { --a: #ffd23f; --glow: #b87b14; }
+.club-pill { display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px; background: linear-gradient(90deg, #ffd23f29, #ffb7031f); border: 1px solid #ffd23f88; color: #ffe89c; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.club-subnote { margin-top: 6px; font-size: 11.5px; color: var(--muted); }
+.art.club-stage { background: radial-gradient(ellipse at 50% 62%, #ffd23f33, transparent 62%), linear-gradient(150deg, #1d1609, #0c0e15 68%); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 10px 8px 4px; min-height: 146px; }
+.art.club-stage .club-card-bg { position: relative; left: auto; top: auto; width: auto; height: auto; border-radius: 999px; border: 1px solid #ffd23f88; background: linear-gradient(90deg, #2b2009, #12100a 60%, #2a1e08); box-shadow: 0 6px 16px #000c, inset 0 0 10px #ffd23f22; transform: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; margin: 0 36px 0 74px; z-index: 2; }
+.art.club-stage .club-card-bg span { font: 800 9px/1 Arial; letter-spacing: .12em; color: #ffd23f; text-transform: uppercase; }
+.art.club-stage .club-card-bg b { font: 800 10px/1 Arial; color: #fff2c2; }
+.art.club-stage .club-card-bg i { font-style: normal; font-size: 13px; }
+.club-cars-row { position: relative; z-index: 2; display: flex; align-items: flex-end; justify-content: center; gap: 6px; width: 106%; }
+.art.club-stage .auto { position: static; width: 52%; max-width: 230px; height: 94px; object-fit: contain; filter: drop-shadow(0 12px 12px #000e); flex: 0 1 auto; }
+.art.club-stage.trial-card .club-card-bg { position: relative; left: auto; top: auto; width: 196px; height: 112px; transform: rotate(-3deg); padding: 12px 14px; }
+.art.club-stage.trial-card .club-card-bg b { font-size: 16px; }
+.club-prof-wrap { margin-top: 12px; display: grid; gap: 6px; }
+.club-prof-cap { font-size: 11.5px; color: #e8d59b; font-weight: 700; }
+.club-pcard { position: relative; overflow: hidden; border-radius: 15px; padding: 11px 12px; border: 2px solid #ffd23f; background: radial-gradient(circle at 88% 15%, #ffd23f33, transparent 50%), linear-gradient(135deg, #2a1f08, #0e0f16 56%, #1e1606); box-shadow: 0 0 0 1px #ffd23f55, 0 0 22px #ffd23f3d; text-align: left; }
+.club-pcard::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, #ffe89c2e 45%, transparent 60%); background-size: 250% 100%; animation: clubPshine 3.5s linear infinite; pointer-events: none; }
+@keyframes clubPshine { 0% { background-position: 150% 0; } 100% { background-position: -100% 0; } }
+.club-ptop { display: flex; gap: 10px; align-items: center; }
+.club-pava { width: 44px; height: 44px; flex: 0 0 44px; border-radius: 50%; background: #0007; border: 2.5px solid #ffd23f; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+.club-pname b { display: block; font-size: 15px; color: #ffe89c; }
+.club-pname small { display: block; font-size: 11px; color: #cfc6af; margin-top: 1px; }
+.club-pbadges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.club-pbadges span { font-size: 10.5px; padding: 2px 7px; border-radius: 999px; background: #ffffff14; color: #e5e8f2; }
+.club-pbadges span.is-club { background: linear-gradient(90deg, #ffd23f33, #ffb70326); border: 1px solid #ffd23f99; color: #ffe89c; font-weight: 800; }
+.club-ppins { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.club-ppins .plate { font-size: 11px; }
 .contents .series-row { display:grid; align-items:stretch; gap:5px; }
 .series-head { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
 .series-progress,.boost-note { color:var(--muted); font-size:11px; line-height:1.3; }
@@ -380,6 +407,8 @@ putCars([
 putCars([
   ['mandarin','Мандаринка',1],['elka','Ёлочка',2],['morozko','Морозко',3],['sneg','Снегурочка',4],['kuranty','Куранты',4],['sani','Сани Деда Мороза',5]
 ], 'cars', 'winter');
+cars.set('aurus_komendant_club',{ id:'aurus_komendant_club',name:'AURUS Komendant · Клубный',tier:5,kind:'car',image:'Фото%20новых%20машин/auruslimo.webp',origin:'club' });
+cars.set('maybach_pullman_club',{ id:'maybach_pullman_club',name:'Mercedes-Maybach S 680 Pullman',tier:5,kind:'car',image:'Фото%20новых%20машин/maybach_pullman_club.webp',origin:'club' });
 
 const theme = {
   salon: ['#f9c875','#a77436'], suv: ['#76eaa7','#1c774c'], japan: ['#ff4566','#a62149'],
@@ -468,6 +497,7 @@ addCase('gift','Подарочный контейнер','season',250,'Маши�
 
 const money = (sku, name, cost, value) => ({ kind:'coins', sku, name, cost:paidCost(cost), value });
 const boost = (name, cost, hours) => ({ kind:'boost', name, cost:paidCost(cost), hours });
+const club = (name, days, value = '', cost = 49) => ({ kind:'club', name, value, cost:paidCost(cost), days });
 const carPart = (tier, cost, id) => ({ kind:'car', tier, cost:paidCost(cost), id, name: id ? cars.get(id).name : ['Случайная легендарная машина','Случайная мифическая машина','Случайная машина-суперлегенда'][tier - 3] });
 const triples = Array.from({length:9},(_,index) => String(index + 1).repeat(3));
 const firstNine = Array.from({length:9},(_,index) => `00${index + 1}`);
@@ -483,7 +513,11 @@ const packs = [
   ['duo','Номерной дуэт','plates',45,'По номеру из серий ЕКХ 77 и ООО 77 · 111–999.','plateDuo',null,[plateSeries('ЕКХ','77',4,39),plateSeries('ООО','77',3,25)]],
   ['rolling','Гараж на ходу','boost',109,'Чемодан монет + три часа двойного дохода.','boost3',null,[money('cash_l','Чемодан монет',99,'3 ч дохода'),boost('×2 на 3 часа',59,3)]],
   ['myth','Мифическая пара','pairs',89,'Случайная мифическая машина и ЕКХ 97 · 111–999.','mythPair','s680guard',[carPart(4,69),plateSeries('ЕКХ','97',4,39)]],
-  ['first','Первый в кортеже','pairs',229,`${vkShop ? 'Представительский лимузин' : cars.get('auruslimo').name} и АМР 97 · 001–009.`,'first','auruslimo',[carPart(5,199,'auruslimo'),plateSeries('АМР','97',5,99,firstNine)]]
+  ['first','Первый в кортеже','pairs',229,`${vkShop ? 'Представительский лимузин' : cars.get('auruslimo').name} и АМР 97 · 001–009.`,'first','auruslimo',[carPart(5,199,'auruslimo'),plateSeries('АМР','97',5,99,firstNine)]],
+  ...(vkShop ? [] : [
+    ['convoy_club','Закрытый Кортеж-клуб · 30 дней','pairs',249,'Только в Telegram: 2 редчайшие машины суперлегенды остаются у тебя сразу и навсегда + все пассивные бонусы клуба на 30 дней.','first','maybach_pullman_club',[carPart(5,199,'aurus_komendant_club'),carPart(5,219,'maybach_pullman_club'),club('Пассивные бонусы клуба · 30 дней',30,'+2 места · +15% к доходу · скидка −15% · рамка «Кортеж»',69)]],
+    ['convoy_club_3d','Кортеж-клуб · 3 дня (Пробный)','pairs',39,'Только в Telegram: 3 дня всех пассивных преимуществ клуба (кроме эксклюзивных машин).','first',null,[club('Пассивные бонусы клуба · 3 дня',3,'+2 места · +15% к доходу · скидка −15% · рамка «Кортеж»',39)]]
+  ])
 ].map(([id,name,group,cost,descriptor,design,cover,parts]) => ({ id,name,group,cost:paidCost(cost),descriptor,design,cover,parts,unit:paidUnit,type:'pack' }));
 
 const caseGroups = [['coins','За монеты'],['theme','Тематические'],['rank','По редкости'],['plates','Номера'],['season','Сезонные']];
@@ -639,6 +673,15 @@ function packDescription(item, offer) {
   return 'Одна серия собрана. Можно получить номер из второй.';
 }
 function artwork(item, hero = false, featured = false) {
+  if (item.id === 'convoy_club' || item.id === 'convoy_club_3d') {
+    const isTrial = item.id === 'convoy_club_3d';
+    return `<span class="${hero ? 'hero-art' : 'art'} club-stage${isTrial ? ' trial-card' : ''}" aria-hidden="true">
+      <span class="rays"></span>
+      ${isTrial ? '' : '<span class="value-badge">Скидка <b>−50%</b></span>'}
+      <span class="club-card-bg"><span>CORTEGE CLUB · VIP</span><i>👑</i><b>${isTrial ? '3 DAYS PASS' : 'MEMBER PASS'}</b></span>
+      ${isTrial ? '' : `<div class="club-cars-row">${artCar('maybach_pullman_club', 'auto', hero ? 'fetchpriority="high"' : 'loading="lazy"')}${artCar('aurus_komendant_club', 'auto', hero ? 'fetchpriority="high"' : 'loading="lazy"')}</div>`}
+    </span>`;
+  }
   const hasCar = Boolean(item.cover);
   const plates = item.parts ? packOffer(item).parts.filter(part => part.kind === 'plate-series') : (item.coverPlate ? [item.coverPlate] : []);
   const [plate, secondPlate] = plates;
@@ -654,6 +697,10 @@ function artwork(item, hero = false, featured = false) {
   </span>`;
 }
 function prices(item) {
+  if (item.id === 'convoy_club') {
+    const current = liveShop && item.priceLabel ? offerPrice(item) : priceText(item.cost);
+    return `<span class="prices"><span class="price">${current}</span><del class="old">${priceText(500)}</del></span>`;
+  }
   if (liveShop && item.priceLabel) return `<span class="price">${offerPrice(item)}</span>`;
   if (liveShop && item.pickOnly) return '';
   if (item.pickOnly) {
@@ -812,8 +859,17 @@ function seriesDetails(part) {
     <div class="series-progress">${part.range} · ${left ? `Осталось ${left} из ${part.pool.length}` : 'Все номера серии уже получены'}</div><div class="series-digits">${digits}</div></li>`;
 }
 function packDetails(offer) {
-  return `<ul class="contents">${offer.components.map(part => part.kind === 'plate-series' ? seriesDetails(part) :
-    `<li><span class="desc">${part.name}${part.value ? `<small>${part.value}</small>` : ''}</span><strong>${priceText(part.cost)}</strong></li>`).join('')}</ul>`;
+  return `<ul class="contents">${offer.components.map(part => {
+    if (part.kind === 'plate-series') return seriesDetails(part);
+    if (part.kind === 'club') {
+      return `<li><span class="desc">+2 места в гараже (${part.days} дн.)<small>Сразу расширяет активный гараж</small></span><strong>Включено</strong></li>
+        <li><span class="desc">+15% к доходу всех машин (${part.days} дн.)<small>Действует на весь автопарк</small></span><strong>Включено</strong></li>
+        <li><span class="desc">Скидка −15% на кейсы за монеты (${part.days} дн.)<small>На все контейнеры за монеты в магазине</small></span><strong>Включено</strong></li>
+        <li><span class="desc">Ежедневный элитный бланк (${part.days} дн.)<small>1 бесплатный элитный бланк каждые 24 часа</small></span><strong>Включено</strong></li>
+        <li><span class="desc">Золотой статус и рамка «Кортеж» (${part.days} дн.)<small>Выделяет твой профиль у друзей и в топе</small></span><strong>Включено</strong></li>`;
+    }
+    return `<li><span class="desc">${part.name}${part.value ? `<small>${part.value}</small>` : part.kind === 'car' && cars.get(part.id)?.origin === 'club' ? '<small style="color:#ffd23f">Суперлегенда · остаётся навсегда</small>' : ''}</span><strong>${priceText(part.cost)}</strong></li>`;
+  }).join('')}</ul>`;
 }
 function updateAdButton() {
   const button = dialog.querySelector('[data-variant="ad"]');
@@ -825,10 +881,13 @@ function updateAdButton() {
   button.textContent = seconds ? shopText('Бесплатно за рекламу через {0}',remaining) : shopText('Открыть бесплатно за рекламу');
 }
 function focusCase(key) {
-  const item = catalog.get('case:' + key);
-  if (!item || (liveShop && !item.liveAvailable) || operation?.busy || liveQuote) return;
-  state.selected.cases = 'coins';
-  changeTab('cases');
+  const item = catalog.get(String(key).includes(':') ? key : 'case:' + key);
+  if (!item || operation?.busy || liveQuote) return;
+  const targetTab = item.type === 'pack' ? 'packs' : 'cases';
+  if (!liveShop || item.liveAvailable) {
+    state.selected[targetTab] = item.group || (targetTab === 'packs' ? 'all' : 'coins');
+    changeTab(targetTab);
+  }
   openDetail(item,$('grid').querySelector(`[data-product="${productKey(item)}"]`));
 }
 function openDetail(item, anchor) {
@@ -843,11 +902,25 @@ function openDetail(item, anchor) {
   let note = '';
   let contents = '';
   let alternative = '';
+  const isClub = item.id === 'convoy_club' || item.id === 'convoy_club_3d';
   if (offer) {
     const [single] = offer.parts;
-    const label = offer.parts.length > 1 ? 'Получить набор' : single?.kind === 'car' ? 'Купить машину' : 'Получить номер';
-    action = `${label} · ${liveShop ? offerPrice(item) : priceText(cost)}`;
-    if (reducedPrice) caption = `${priceText(cost)} вместо ${priceText(offer.cost)} за первую покупку машины.`;
+    const label = isClub ? (item.id === 'convoy_club' ? 'Вступить в клуб (30 дн.)' : 'Пробный доступ (3 дн.)') : offer.parts.length > 1 ? 'Получить набор' : single?.kind === 'car' ? 'Купить машину' : 'Получить номер';
+    action = `${label} · ${liveShop && item.liveAvailable ? offerPrice(item) : priceText(cost)}`;
+    if (isClub) {
+      if (item.id === 'convoy_club') {
+        action = `${label} · <del style="opacity:.65;margin-right:4px">${priceText(500)}</del>${liveShop && item.liveAvailable ? offerPrice(item) : priceText(cost)}`;
+        caption = `<span class="prices"><del class="old">${priceText(500)}</del> <strong style="color:#ffd23f">${priceText(cost)}</strong> <span class="club-pill" style="margin:0 0 0 4px">50% скидка</span></span><br>${item.descriptor}`;
+      } else {
+        caption = item.descriptor;
+      }
+      const altId = item.id === 'convoy_club' ? 'pack:convoy_club_3d' : 'pack:convoy_club';
+      const altItem = catalog.get(altId);
+      if (altItem) {
+        const altLabel = item.id === 'convoy_club' ? `Пробный 3 дн. · ${priceText(altItem.cost)}` : `Полный клуб 30 дн. + 2 машины · ${priceText(altItem.cost)}`;
+        alternative = `<button type="button" class="buy secondary-button" data-product="${altId}">${altLabel}</button>`;
+      }
+    } else if (reducedPrice) caption = `${priceText(cost)} вместо ${priceText(offer.cost)} за первую покупку машины.`;
     else if (offer.saved && (!liveShop || (item.liveCar && livePlatform !== 'ya'))) caption = `Отдельные товары ${priceText(offer.old)}. Экономия ${priceText(offer.saved)} (−${offer.discount}%).`;
     if (item === featuredPack && offer.parts.length > 1 && (!liveShop || item.liveCar)) {
       const carCost = offer.parts.find(part => part.kind === 'car').cost;
@@ -874,11 +947,24 @@ function openDetail(item, anchor) {
   if (liveShop && item.id === 'elite' && starLocked) note = shopText('Открой элитный контейнер за монеты, чтобы открыть доступ к звёздному.');
   const showAd = liveShop && item.id === 'common' && adAt !== null;
   if (showAd) alternative = `<button type="button" class="buy secondary-button" data-open="${productKey(item)}" data-variant="ad">${shopText('Открыть бесплатно за рекламу')}</button>`;
-  const terms = reducedPrice ? `<div class="personal-terms"><span class="personal-label">Персональная скидка</span>${personalDeadline()}<small>Одна покупка по этой цене</small></div>` : '';
-  dialog.classList.remove('trial');
+  const terms = isClub ? `<div class="club-pill">${item.id === 'convoy_club' ? '👑 Только в Telegram · Эксклюзив' : '👑 Только в Telegram · Пробный доступ'}</div>` : reducedPrice ? `<div class="personal-terms"><span class="personal-label">Персональная скидка</span>${personalDeadline()}<small>Одна покупка по этой цене</small></div>` : '';
+  dialog.classList.remove('trial','club-modal');
+  if (isClub) dialog.classList.add('club-modal');
+  const liveBlocked = liveShop && !item.liveAvailable;
+  const clubProfilePreview = isClub ? `<div class="club-prof-wrap">
+    <div class="club-prof-cap">Так твой профиль будет выглядеть у друзей и в топе:</div>
+    <div class="club-pcard">
+      <div class="club-ptop">
+        <div class="club-pava">😎</div>
+        <div class="club-pname"><b>👑 Твой профиль</b><small>Ур. 15 · 🏷 Легенда дорог</small></div>
+      </div>
+      <div class="club-pbadges"><span class="is-club">👑 Кортеж-клуб</span><span>💎 Суперлегенда</span><span>💰 Миллионер</span></div>
+      <div class="club-ppins">${plateArt('АМР','777','97')}${plateArt('ЕКХ','777','77')}</div>
+    </div>
+  </div>` : '';
   dialog.innerHTML = `<div class="dialog-head" style="${styleFor(item)}"><button type="button" class="icon-button close" data-close aria-label="Закрыть">×</button>${artwork(item)}</div>
-    <div class="details" style="${styleFor(item)}"><span class="eyebrow">${shopText(badge(item))}</span><h2 id="dialogTitle">${shopText(item.name)}</h2>${terms}${caption ? `<p>${caption}</p>` : ''}${note ? `<p class="hint">${note}</p>` : ''}${contents}</div>
-    <div class="dialog-actions">${item.pickOnly || offer?.parts.length === 0 ? '' : `<button type="button" class="buy" data-open="${productKey(item)}" data-cost="${cost}" ${reducedPrice ? 'data-personal-quote' : ''}>${action}</button>`}${alternative}<p>${liveShop ? priceText(state.balance.coins,'coins') : 'Демо-баланс · ' + priceText(state.balance[item.unit],item.unit)}</p></div>`;
+    <div class="details" style="${styleFor(item)}"><span class="eyebrow">${shopText(isClub ? 'Закрытый клуб' : badge(item))}</span><h2 id="dialogTitle">${shopText(item.name)}</h2>${terms}${caption ? `<p>${caption}</p>` : ''}${note ? `<p class="hint">${note}</p>` : ''}${clubProfilePreview}${contents}</div>
+    <div class="dialog-actions">${item.pickOnly || offer?.parts.length === 0 ? '' : `<button type="button" class="buy" data-open="${productKey(item)}" data-cost="${cost}" ${reducedPrice ? 'data-personal-quote' : ''} ${liveBlocked ? 'disabled' : ''}>${action}</button>`}${alternative}<p>${liveShop ? priceText(state.balance.coins,'coins') : 'Демо-баланс · ' + priceText(state.balance[item.unit],item.unit)}</p></div>`;
   if (!dialog.open) dialog.showModal();
   clearInterval(adClock);
   if (showAd) { updateAdButton(); adClock = setInterval(updateAdButton,1000); }
@@ -963,11 +1049,30 @@ async function intro(item, choice) {
 function visualReward(result, tiny = false) {
   if (result.kind === 'car') return artCar(result.id,tiny ? '' : 'auto');
   if (result.kind === 'plate') return visualPlate(result);
-  return `<span class="money-art" aria-hidden="true">${result.kind === 'boost' ? '×2' : '●'}</span>`;
+  return `<span class="money-art" aria-hidden="true">${result.kind === 'boost' ? '×2' : result.kind === 'club' ? '👑' : '●'}</span>`;
+}
+let rollTurn = 0;
+function bestNearMiss(pool, winner) {
+  if (!Array.isArray(pool) || pool.length < 2) return null;
+  const candidates = pool.filter(entry => entry.id !== winner.id);
+  if (!candidates.length) return null;
+  return candidates.reduce((best, entry) => {
+    const bTier = Number(best.tier ?? -1), eTier = Number(entry.tier ?? -1);
+    if (eTier !== bTier) return eTier > bTier ? entry : best;
+    const bWeight = Number(best.weight ?? Infinity), eWeight = Number(entry.weight ?? Infinity);
+    if (eWeight !== bWeight) return eWeight < bWeight ? entry : best;
+    return Number(entry.cost ?? 0) > Number(best.cost ?? 0) ? entry : best;
+  });
 }
 async function roll(item,winner) {
   const winIndex = 19;
   const records = Array.from({ length:23 }, (_, i) => i === winIndex ? winner : pick(item.pool));
+  // «Почти выигрыш» срабатывает через раз (и со случайной стороны), чтобы не воспринимался как шаблон.
+  rollTurn++;
+  if (rollTurn % 2 === 1 && Math.random() < 0.85) {
+    const chase = bestNearMiss(item.pool, winner);
+    if (chase) records[winIndex + (Math.random() < 0.5 ? 1 : -1)] = chase;
+  }
   sceneFrame(item, `<div class="stage"><div class="roulette"><div class="strip" aria-hidden="true">${records.map(r => `<div class="roll-tile" style="${rankMark(r.tier)}">${visualReward(r,true)}<b>${r.name}</b>${rarityTag(r.tier,rankFor(r))}</div>`).join('')}</div></div></div>`, '<p>Определяется результат</p>');
   dialog.querySelector('[data-skip]').focus();
   const strip = dialog.querySelector('.strip');
@@ -1124,7 +1229,7 @@ if (liveShop) {
         if (!cars.has(id)) continue;
         const car = cars.get(id);
         car.name = escapeText(name);
-        car.image = 'cars/' + id + '.webp';
+        if (car.origin !== 'club') car.image = 'cars/' + id + '.webp';
       }
       for (const item of [...cases,...packs]) {
         const cost = update.offers[item.id];

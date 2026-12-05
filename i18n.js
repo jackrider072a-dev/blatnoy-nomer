@@ -653,6 +653,7 @@ Object.assign(I18N.en, {
   "Мешок мандаринов": "Sack of tangerines",
   "150 мандаринов для «Ёлочного базара»": "150 tangerines for the Tree market",
   "анимированное оформление навсегда": "animated cosmetic, forever",
+  "Анимированный фон гаража за номерами: снег за воротами, ёлка и тёплый свет.": "An animated backdrop behind your plates, with snow outside the garage door, a Christmas tree, and warm lights.",
   "🍊 +150 мандаринов!": "🍊 +150 tangerines!",
   "Новогодний эксклюзив": "New Year exclusive",
   "ЗОЛОТОЙ КАЛЕНДАРЬ": "GOLDEN CALENDAR",

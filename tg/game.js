@@ -539,12 +539,12 @@ function updatePity() {
   $("pitybar").style.width = clamp(S.pity / max * 100, 0, 100) + "%";
   $("pitytxt").textContent = L("До гарантированного блатного номера: {0}", Math.max(0, max - S.pity));
 }
-function buy(id) {
+function buy(id, free = false) {
   if (rolling) return;
   const P = PACKS[id];
-  if (S.lvl < P.lvl) return toast(L("Откроется на уровне {0}", P.lvl));
-  const c = packPrice(id);
-  if (S.coins < c) { Snd.err(); return toast(Platform.adsOK ? L("Не хватает денег — таксуй или посмотри рекламу") : L("Не хватает денег — таксуй")); }
+  if (!free && S.lvl < P.lvl) return toast(L("Откроется на уровне {0}", P.lvl));
+  const c = free ? 0 : packPrice(id);
+  if (!free && S.coins < c) { Snd.err(); return toast(Platform.adsOK ? L("Не хватает денег — таксуй или посмотри рекламу") : L("Не хватает денег — таксуй")); }
   ac(); Mus.start();
   if (pending) resolvePending(false);
   S.coins -= c; S.bought++; addXp(P.xp);
@@ -763,12 +763,16 @@ function cinema(cfg) {
   const timers = []; const later = (fn, ms) => timers.push(setTimeout(fn, ms));
   let finished = false, fw = null;
   el.className = (big ? "legend " : "") + (cfg.cls || ""); el.style.setProperty("--jc", col); el.style.setProperty("--jbg", cfg.bg || (big ? "#4a0f2a" : "#2a1740"));
-  // рулетка редкостей: на финальной позиции — наш тир, рядом — «почти» (у блатного рядом легенда)
+  // рулетка редкостей: на финальной позиции — наш тир, «почти выигрыш» срабатывает ~через раз, чтобы не казался шаблоном
   const FIN = 38, WCARD = 112, cards = []; let stripHTML = "";
   if (cfg.roulette != null) {
     const t = cfg.roulette;
     for (let i = 0; i < 46; i++) { const k = Math.random(); cards.push(k < 0.45 ? 0 : k < 0.72 ? 1 : k < 0.9 ? 2 : k < 0.98 ? 3 : 4); }
-    cards[FIN] = t; cards[FIN + 1] = t === 4 ? 3 : 4; cards[FIN - 1] = t === 4 ? 4 : 3;
+    cards[FIN] = t;
+    if (Math.random() < 0.45) {
+      const side = Math.random() < 0.5 ? FIN + 1 : FIN - 1;
+      cards[side] = t >= 4 ? 3 : 4;
+    }
     stripHTML = `<div class="jp-strip-wrap" id="jpWrap"><div class="jp-mark"></div><div class="jp-strip" id="jpStrip">${cards.map(c => `<div class="jp-card" style="--cc:${TIERS[c].color}">${TIERS[c].name}</div>`).join("")}</div></div>`;
   }
   let li = 0;                                          // буквы влетают по одной; слова не рвутся, длинное название переносится по словам
@@ -3020,7 +3024,8 @@ const FRAMES = [
   { id: "fire", n: "Огонь", c1: "#e0401e", c2: "#2a0905", ok: () => S.tc[4] + S.tc[5] >= 1 || S.mergeBest >= 4, need: "выбить легенду" },
   { id: "ice", n: "Лёд", c1: "#3ec8f0", c2: "#06202a", ok: () => S.tc[5] >= 1 || S.mergeBest >= 5, need: "суперлегенда" },
   { id: "resp", n: "Уважаемый", c1: "#43c76b", c2: "#0c2a18", ok: () => (refs.respect || 0) >= 10, need: "10 респектов" },
-  { id: "vip", n: "VIP", c1: "#ffd23f", c2: "#5a3500", ok: () => !!(S.paid.x2 || S.paid.starter || S.paid.buys), need: "любая покупка в магазине" }
+  { id: "vip", n: "VIP", c1: "#ffd23f", c2: "#5a3500", ok: () => !!(S.paid.x2 || S.paid.starter || S.paid.buys), need: "любая покупка в магазине" },
+  { id: "cortege", n: "Кортеж", c1: "#ffd23f", c2: "#161105", ok: () => (S.paid?.clubUntil || 0) > Date.now() || ((location.hostname === "127.0.0.1" || location.hostname === "localhost") && new URLSearchParams(location.search).get("demoClub") === "1"), need: "Кортеж-клуб" }
 ];
 FRAMES.forEach(f => Lprops(f, "n"));
 const frameOf = id => FRAMES.find(f => f.id === id) || FRAMES[0];
@@ -3033,7 +3038,8 @@ function garageSnap() {
   S.prof.pins = S.prof.pins.filter(id => S.plates.some(p => p.id === id));   // проданные и слитые номера сами открепляются
   const pk = p => p.sk ? [p.l1 + p.d + p.l23, p.reg, p.tier, p.sk, p.x] : [p.l1 + p.d + p.l23, p.reg, p.tier];
   const top = [...S.plates].sort((a, b) => b.val - a.val).slice(0, 15).map(pk);
-  return { p: top, pin: pinPlates().map(pk), n: S.plates.length, v: Math.round(garageVal()), inc: Math.round(income() * 10) / 10, lvl: S.lvl, al: albumCount(), t: S.title || "", pts: S.pts, tc: S.tc.slice(3), sets: setsDone(), mb: S.mergeBest, cos: { h: S.cos.hold, fx: S.cos.fx, gar: S.cos.gar, vip: isVip() ? 1 : 0 } };
+  const clubOn = (S.paid?.clubUntil || 0) > Date.now() || ((location.hostname === "127.0.0.1" || location.hostname === "localhost") && new URLSearchParams(location.search).get("demoClub") === "1");
+  return { p: top, pin: pinPlates().map(pk), n: S.plates.length, v: Math.round(garageVal()), inc: Math.round(income() * 10) / 10, lvl: S.lvl, al: albumCount(), t: S.title || "", pts: S.pts, tc: S.tc.slice(3), sets: setsDone(), mb: S.mergeBest, cos: { h: S.cos.hold, fx: S.cos.fx, gar: S.cos.gar, vip: isVip() ? 1 : 0, club: clubOn ? 1 : 0 } };
 }
 // номер из снимка (свой или чужой): только буквы номеров, цифры и известные виды — всё остальное заменяется «пустым» номером
 const SNAP_RE = /^[АВЕКМНОРСТУХ]\d{3}[АВЕКМНОРСТУХ]{2}$/;
@@ -3049,12 +3055,13 @@ function cleanSnap(g) {
   const nm = v => { const x = +v; return Number.isFinite(x) && x > 0 ? x : 0; }, c = g.cos && typeof g.cos === "object" ? g.cos : {};
   return { p: Array.isArray(g.p) ? g.p.slice(0, 15) : [], pin: Array.isArray(g.pin) ? g.pin.slice(0, 3) : [], n: Math.round(nm(g.n)), v: nm(g.v), inc: nm(g.inc), lvl: Math.round(nm(g.lvl)), al: Math.round(nm(g.al)),
     t: String(g.t || "").slice(0, 30), pts: Math.round(nm(g.pts)), tc: (Array.isArray(g.tc) ? g.tc : []).slice(0, 3).map(x => Math.round(nm(x))), sets: Math.round(nm(g.sets)), mb: Math.round(nm(g.mb)),
-    cos: { h: cosId(c.h), fx: cosId(c.fx), gar: cosId(c.gar), vip: c.vip ? 1 : 0 } };
+    cos: { h: cosId(c.h), fx: cosId(c.fx), gar: cosId(c.gar), vip: c.vip ? 1 : 0, club: c.club ? 1 : 0 } };
 }
 // значки — считаются из снимка гаража, одинаково у себя и у других
 function badgesOf(g, respect) {
   if (!g) return [];
   const tc = g.tc || [0, 0, 0], b = [];
+  if (g.cos && g.cos.club) b.push(["👑", L("Кортеж-клуб"), "club"]);
   if (tc[2] || g.mb >= 5) b.push(["💎", L("Суперлегенда")]); else if (tc[1] || g.mb >= 4) b.push(["👑", L("Легенда")]); else if (tc[0] || g.mb >= 3) b.push(["🚘", L("Блатной")]);
   if (g.al >= 60) b.push(["🐉", L("Коллекционер")]); else if (g.al >= 30) b.push(["📒", L("Собиратель")]);
   if (g.pts) b.push(["🏛", L("Москвич ⭐{0}", g.pts)]);
@@ -3072,7 +3079,7 @@ function profCardHTML(o, small) {
     <div class="ptop"><div class="pava">${escapeHTML(pr.ava || "😎")}</div><div class="pname">${vipName(o.name, vip)}
       <small>${L("Ур. {0}", o.lvl || (g && g.lvl) || 1)}${g && g.t ? " · 🏷 " + escapeHTML(L(g.t)) : ""}</small>
       ${pr.bio ? `<i>«${escapeHTML(pr.bio)}»</i>` : ""}</div></div>
-    ${bd.length ? `<div class="pbadges">${bd.map(([i, n]) => `<span>${i} ${n}</span>`).join("")}</div>` : ""}
+    ${bd.length ? `<div class="pbadges">${bd.map(([i, n, cls]) => `<span${cls ? ` class="pbadge-${cls}"` : ""}>${i} ${n}</span>`).join("")}</div>` : ""}
     ${pins ? `<div class="ppins ${cos.fx ? "pfx-" + cos.fx : ""} ${cos.h ? "oh-" + cos.h : ""}">${pins.map(a => plateHTML(snapPlate(a), "small" + (other ? " other" : ""))).join("")}</div>` : ""}
     ${!small && g ? `<div class="pstats"><span><b>${fmt(g.v)}</b>💰 ${L("гараж")}</span><span><b>${g.n}</b> ${L("номеров")}</span><span><b>${g.al}/${ALBUM_TOTAL}</b> ${L("альбом")}</span><span><b>👍 ${o.respect || 0}</b></span>${o.friends != null ? `<span><b>👥 ${o.friends}</b></span>` : ""}</div>` : ""}
   </div>`;

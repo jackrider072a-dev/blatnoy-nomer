@@ -1,7 +1,7 @@
 // ===================== НОВОГОДНЕЕ ОБНОВЛЕНИЕ «БЛАТНОЙ НОВЫЙ ГОД» =====================
 // Подключается после game.js и cars.js и пользуется их функциями (как cars.js): S, L, fmt, toast, fx, openModal, plateHTML…
 // Даты (по времени сервера): тизер «Скоро Новый год» 20–30 ноября, событие 1 декабря — 14 января, календарь — 31 подарок на весь декабрь.
-// Проверка на этом компьютере (127.0.0.1): ?ny=1 — событие, ?nyteaser — тизер, ?nydemo — демо с бесплатными покупками.
+// Проверка на этом компьютере (127.0.0.1): ?ny=1 — событие, ?nyteaser — тизер, ?nydemo — демо, ?nydemo=paid — сразу «Эксклюзивы».
 // Что внутри: снегопад и гирлянда, 🍊 мандарины (валюта события), «Подарки под ёлкой» (12 подарков, один в день),
 // «Ёлочный базар» (обмен мандаринов), новогодние номера (под замком), оформление за мандарины, Дед Мороз в сюжете,
 // праздничный доход ×1.5 31 декабря и 1 января, сцена «С Новым годом!» после полуночи.
@@ -242,14 +242,19 @@ function nyBuy(key) {
 
 // ----- новогодние эксклюзивы за донат (звёзды Telegram, голоса ВК, яны Яндекса). Цены и названия — в server/src/worker.js (ITEMS);
 // в Яндексе каждый товар нужно завести в консоли с тем же ключом. Продаются только в праздники.
+const NY_COS_DESCRIPTION = {
+  hold: "Рамка на всех твоих номерах — в гараже, профиле и рейтинге.",
+  fx: "Эффект у номеров, закреплённых в профиле.",
+  gar: "Анимированный фон гаража за номерами: снег за воротами, ёлка и тёплый свет."
+};
 const NY_PAID = [
   { k: "ny_sani", st: 149, t: "Сани Деда Мороза", d: () => L("Суперлегендарная машина и именной номер"), done: () => !!S.paid.ny_sani },
-  { k: "ny_gold", st: 99, i: "🌟", t: "Золотой календарь", hit: 1, d: () => L("бонусы к оставшимся подаркам, праздничный контейнер с 1 января и гараж «Золотая ёлка» навсегда"), done: () => !!N().gold },
-  { k: "ny_set", st: 79, i: "🎁", t: "Новогодний набор", d: () => L("300 🍊, новогодняя легенда и доход ×2 на 3 часа · один раз"), done: () => !!S.paid.ny_set },
-  { k: "case_ny", st: 39, i: "🎅", t: "Кейс Деда Мороза", d: () => L("3 новогодних номера сразу: блатной, легенда (25%) или суперлегенда (2%)") },
-  { k: "box_ny", st: 79, i: "📦", t: "Праздничный контейнер", hit: 1, d: () => L("все новогодние тачки: Куранты и Снегурочка — 30%, шанс на Сани Деда Мороза") },
-  { k: "ny_mand", st: 25, i: "🍊", t: "Мешок мандаринов", d: () => L("150 мандаринов для «Ёлочного базара»") },
-  ...NY_COS_PAID.filter(([, x]) => x.st).map(([k, x]) => ({ k: "cos_" + k + "_" + x.id, st: x.st, i: "", t: x.n, cos: [k, x], d: () => L("анимированное оформление навсегда"), done: () => S.cos.own.includes(k + ":" + x.id) }))
+  { k: "ny_gold", st: 99, t: "Золотой календарь", hit: 1, d: () => L("бонусы к оставшимся подаркам, праздничный контейнер с 1 января и гараж «Золотая ёлка» навсегда"), done: () => !!N().gold },
+  { k: "ny_set", st: 79, t: "Новогодний набор", d: () => L("300 🍊, новогодняя легенда и доход ×2 на 3 часа · один раз"), done: () => !!S.paid.ny_set },
+  { k: "case_ny", st: 39, t: "Кейс Деда Мороза", d: () => L("3 новогодних номера сразу: блатной, легенда (25%) или суперлегенда (2%)") },
+  { k: "box_ny", st: 79, t: "Праздничный контейнер", hit: 1, d: () => L("все новогодние тачки: Куранты и Снегурочка — 30%, шанс на Сани Деда Мороза") },
+  { k: "ny_mand", st: 25, t: "Мешок мандаринов", d: () => L("150 мандаринов для «Ёлочного базара»") },
+  ...NY_COS_PAID.filter(([, x]) => x.st).map(([k, x]) => ({ k: "cos_" + k + "_" + x.id, st: x.st, t: x.n, cos: [k, x], d: () => L(NY_COS_DESCRIPTION[k]) + " " + L("Покупается навсегда."), done: () => S.cos.own.includes(k + ":" + x.id) }))
 ];
 NY_PAID.forEach(x => Lprops(x, "t"));
 const GOLD_CALENDAR = NY_PAID.find(it => it.k === "ny_gold");
@@ -348,16 +353,16 @@ function openNy(t) {
       paidList().map(it => {
         const done = it.done && it.done();
         const titleId = `nyoffer-${it.k}`;
-        const buy = done ? `<span class="nyoffer-owned">✓ ${L("куплено")}</span>`
+        const buy = done ? `<span class="nyoffer-owned">✓ ${L("куплено")}</span>${it.cos ? `<button class="btn sm alt" type="button" data-act="cos" data-t="${it.cos[0]}">${L("🎨 Оформление")}</button>` : ""}`
           : `<button class="btn sm star" type="button" data-act="shopBuy" data-k="${it.k}" aria-describedby="${titleId}">${priceOf(it.k, it.st)}</button>`;
-        if (it.k === "ny_sani") return `<article class="nyoffer nyoffer-sani">
-          <img class="nyoffer-sani-photo" src="${DC_NY.photo("sani")}" alt="">
-          <div class="nyoffer-sani-body"><h3 id="${titleId}">${it.t}</h3><p>${it.d()}</p>
-            <div class="nyoffer-sani-footer">${plateHTML({ ...SANI_PLATE, tier: 4, ny: true }, "small other")}<div class="nyoffer-buy">${buy}</div></div></div></article>`;
-        const prev = it.cos ? (it.cos[0] === "hold" ? `<div class="oh-${it.cos[1].id}">${plateHTML({ l1: "Е", d: "027", l23: "ХО", reg: "77", tier: 3 }, "small other")}</div>` : it.cos[0] === "fx" ? `<div class="ppins pfx-${it.cos[1].id}">${plateHTML({ l1: "Е", d: "027", l23: "ХО", reg: "77", tier: 3 }, "small")}</div>` : `<div class="garswatch gar-${it.cos[1].id}">🚘</div>`)
-          : `<span aria-hidden="true">${it.i}</span>`;
-        return `<article class="nyoffer ${it.hit ? "nyoffer-featured" : ""}"><div class="nyoffer-heading">${it.cos ? "" : `<span class="nyoffer-icon">${prev}</span>`}<h3 id="${titleId}">${it.t}</h3></div>
-          <p>${it.d()}</p><div class="nyoffer-footer">${it.cos ? prev : ""}<div class="nyoffer-buy">${buy}</div></div></article>`;
+        const sani = it.k === "ny_sani";
+        const photo = sani ? DC_NY.photo("sani") : `shop-case-art/${it.k}.webp`;
+        const prev = sani ? plateHTML({ ...SANI_PLATE, tier: 4, ny: true }, "small other")
+          : it.cos ? (it.cos[0] === "hold" ? `<div class="oh-${it.cos[1].id}">${plateHTML({ l1: "Е", d: "027", l23: "ХО", reg: "77", tier: 3 }, "small other")}</div>` : it.cos[0] === "fx" ? `<div class="ppins pfx-${it.cos[1].id}">${plateHTML({ l1: "Е", d: "027", l23: "ХО", reg: "77", tier: 3 }, "small")}</div>` : `<div class="garswatch gar-${it.cos[1].id}">🚘</div>`) : "";
+        return `<article class="nyoffer ${sani ? "nyoffer-sani" : it.hit ? "nyoffer-featured" : ""}">
+          <img class="nyoffer-photo" src="${photo}" alt="" loading="lazy" decoding="async">
+          <div class="nyoffer-body"><h3 id="${titleId}">${it.t}</h3><p>${it.d()}</p>
+            <div class="nyoffer-footer">${prev}<div class="nyoffer-buy">${buy}</div></div></div></article>`;
       }).join("") + `</div>`;
   } else {
     nyTab = "how";
@@ -507,7 +512,11 @@ Object.assign(ACTS, {
 if (DEMO) {
   Object.defineProperty(Platform, "canPay", { get: () => true, configurable: true });
   Platform.price = (k, st) => "⭐ " + st + " · демо";
-  shopBuy = function (k) { closeModal(); toast("🧪 Демо: покупка бесплатно"); shopGrant(k); save(); renderAll(); };
+  shopBuy = function (k) {
+    closeModal(); toast("🧪 Демо: покупка бесплатно"); shopGrant(k); save(); renderAll();
+    const item = NY_PAID.find(it => it.k === k);
+    if (item?.cos) { openCos(item.cos[0]); $("mbox").querySelector(".cosrow.on")?.scrollIntoView({ block: "nearest" }); }
+  };
   if (S.tut !== -1) { tutHide(); S.tut = -1; } S.drawn = Math.max(S.drawn, 20); S.lvl = Math.max(S.lvl, 15); S.story.ch = Math.max(S.story.ch, 99);
   S.coins = Math.max(S.coins, 5e7); const s = N(); s.intro = 1; s.m = Math.max(s.m, 5000); save();
   setInterval(() => { const s = N(); if (s.m < 1000) s.m = 5000; s.gb = 0; s.calDay = ""; if (s.cal >= (s.gold ? 32 : 31)) s.cal = 0; S.paid.ny_set = 0; S.paid.ny_sani = 0; }, 1500);
@@ -527,6 +536,7 @@ if (DEMO) {
   const b = document.createElement("button"); b.className = "nydemo"; b.dataset.act = "nyDemoOpen"; b.textContent = "🧪 Демо"; document.body.appendChild(b);
 }
 syncTime(); applyDeco(); applySnow(); renderBar(); renderPills();
+if (DEMO && Q.get("nydemo") === "paid") openNy("paid");
 window.NY = { on: nyOn, open: openNy, season, boxCost: BOX_M, m: () => N().m, boxLeft: () => Math.max(0, BOX_MAX - (N().gb || 0)),   // cars.js: «Подарочный контейнер» в ленте
   spendBox: () => { const s = N(); if (!nyOn() || (s.gb || 0) >= BOX_MAX || s.m < BOX_M) return false; s.m -= BOX_M; s.gb = (s.gb || 0) + 1; renderBar(); save(); return true; } };                     // для проверки из консоли
 })();

@@ -44,7 +44,7 @@ const GarageMarket = (() => {
     const rewards = [];
     for (const component of product.rewards) {
       if (component.kind === 'cash') rewards.push({kind:'cash',amount:shopCash(component.sku)});
-      if (component.kind === 'boost') rewards.push(component);
+      if (component.kind === 'boost' || component.kind === 'club') rewards.push(component);
       if (component.kind === 'car' || component.kind === 'car-pool') {
         const id = component.id || weighted(component.pool,random);
         if (!models.has(id)) return false;
@@ -73,6 +73,10 @@ const GarageMarket = (() => {
     for (const reward of rewards) {
       if (reward.kind === 'cash') gain(reward.amount);
       if (reward.kind === 'boost') S.buffUntil = Math.max(Date.now(),S.buffUntil) + reward.hours * 3600000;
+      if (reward.kind === 'club') {
+        S.paid.clubUntil = Math.max(Date.now(),S.paid.clubUntil || 0) + reward.days * 86400000;
+        if (S.prof && (!S.prof.frame || S.prof.frame === 'base')) S.prof.frame = 'cortege';
+      }
       if (reward.kind === 'car') {
         if (DC_NY.full()) inventory.cars.push(reward.id);
         else DC_ADMIN.give(reward.id,true);
@@ -163,6 +167,10 @@ const GarageMarket = (() => {
         const plate = toPlate(item.rewards[0].plate);
         add('plate:' + plateKey(plate),sku);
       }
+      if (Platform.name === 'tg') {
+        add('pack:convoy_club','garage_club_convoy');
+        add('pack:convoy_club_3d','garage_club_convoy_3d');
+      }
       return offers;
     }
     const originalGarage = renderGarage;
@@ -213,6 +221,8 @@ const GarageMarket = (() => {
     }
     showReceipt = (sku,rewards) => {
       if (tab !== 'shop') return;
+      if (sku === 'garage_club_convoy') { send('award',{product:'pack:convoy_club',rewards}); return; }
+      if (sku === 'garage_club_convoy_3d') { send('award',{product:'pack:convoy_club_3d',rewards}); return; }
       const bundle = bundleKeys.find(key => sku === 'garage_pack_' + key || sku.startsWith('garage_pack_' + key + '_'));
       const legacyDream = sku === 'garage_pack_dream' || sku === 'garage_pack_dream_car';
       const product = legacyDream ? featuredPackKey : bundle ? 'pack:' + bundle : sku.startsWith('garage_plate_') ? 'case:platepick' : 'case:' + sku.slice('garage_case_'.length);
@@ -223,7 +233,7 @@ const GarageMarket = (() => {
       if (tab !== 'shop') return;
       if (!checkingPayments && Platform.canPay && globalThis.GARAGE_PRODUCTS) {
         checkingPayments = true;
-        Platform.garageStoreCatalog().then(info => { paymentCatalog = info; sync(); });
+        Platform.garageStoreCatalog().then(info => { paymentCatalog = info; sync(); openRequestedCase(); });
       }
       const star = DC_STORE.star();
       const payload = { coins:Math.floor(S.coins), star, covers, other:Platform.canPay, lang:I18N.lang, platform:Platform.name,
@@ -268,8 +278,9 @@ const GarageMarket = (() => {
       send('focus-case',{ key:requestedCase });
       requestedCase = '';
     }
+    const allowedDirect = new Set(['gov97','sevens','platepick','pack:convoy_club','pack:convoy_club_3d']);
     ACTS.dcCase = ({v}) => {
-      if (!coinKeys.includes(v)) return;
+      if (!coinKeys.includes(v) && !allowedDirect.has(v)) return;
       requestedCase = v;
       openTab('shop');
       main.scrollTop = 0;
