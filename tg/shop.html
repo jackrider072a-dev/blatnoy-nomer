@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101115">
 <title>Блатной номер — магазин гаража</title>
-<link rel="stylesheet" href="scrollbars.css?v=202612051549">
+<link rel="stylesheet" href="scrollbars.css?v=202612051603">
 
 <script>
 if (window.parent !== window && new URLSearchParams(location.search).has('embedded')) document.documentElement.classList.add('in-game');
@@ -407,8 +407,8 @@ putCars([
 putCars([
   ['mandarin','Мандаринка',1],['elka','Ёлочка',2],['morozko','Морозко',3],['sneg','Снегурочка',4],['kuranty','Куранты',4],['sani','Сани Деда Мороза',5]
 ], 'cars', 'winter');
-cars.set('aurus_komendant_club',{ id:'aurus_komendant_club',name:'AURUS Komendant · Клубный',tier:5,kind:'car',image:'Фото%20новых%20машин/auruslimo.webp',origin:'club' });
-cars.set('maybach_pullman_club',{ id:'maybach_pullman_club',name:'Mercedes-Maybach S 680 Pullman',tier:5,kind:'car',image:'Фото%20новых%20машин/maybach_pullman_club.webp',origin:'club' });
+cars.set('aurus_komendant_club',{ id:'aurus_komendant_club',name:'AURUS Komendant · Клубный',tier:5,kind:'car',image:liveShop ? 'cars/auruslimo.webp' : 'Фото%20новых%20машин/auruslimo.webp',origin:'club' });
+cars.set('maybach_pullman_club',{ id:'maybach_pullman_club',name:'Mercedes-Maybach S 680 Pullman',tier:5,kind:'car',image:liveShop ? 'cars/maybach_pullman_club.webp' : 'Фото%20новых%20машин/maybach_pullman_club.webp',origin:'club' });
 
 const theme = {
   salon: ['#f9c875','#a77436'], suv: ['#76eaa7','#1c774c'], japan: ['#ff4566','#a62149'],

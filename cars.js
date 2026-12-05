@@ -143,8 +143,8 @@ function garageBar() {
       <div class="dc-club-art" aria-hidden="true">
         <div class="dc-club-pass"><span>CORTEGE</span><b>VIP CLUB</b></div>
         <div class="dc-club-cars">
-          <img class="dc-club-car" src="${encodeURI("Фото новых машин/maybach_pullman_club.webp")}" alt="">
-          <img class="dc-club-car2" src="${encodeURI("Фото новых машин/auruslimo.webp")}" alt="">
+          <img class="dc-club-car" src="cars/maybach_pullman_club.webp?v=${IMGV}" alt="">
+          <img class="dc-club-car2" src="cars/auruslimo.webp?v=${IMGV}" alt="">
         </div>
       </div>
     </div>` : ""}`;
@@ -154,8 +154,8 @@ function clubFullHint() {
   return `<div class="dc-club-promo-box">
     <div class="dc-club-promo-h">${L("👑 Мест не хватает? В Кортеж-клубе сразу +2 слота")}</div>
     <div class="dc-club-mini-cars">
-      <div class="dc-club-mini-car"><img src="${encodeURI("Фото новых машин/maybach_pullman_club.webp")}" alt=""><span>Maybach Pullman</span></div>
-      <div class="dc-club-mini-car"><img src="${encodeURI("Фото новых машин/auruslimo.webp")}" alt=""><span>AURUS</span></div>
+      <div class="dc-club-mini-car"><img src="cars/maybach_pullman_club.webp?v=${IMGV}" alt=""><span>Maybach Pullman</span></div>
+      <div class="dc-club-mini-car"><img src="cars/auruslimo.webp?v=${IMGV}" alt=""><span>AURUS</span></div>
     </div>
     <p>${L("Плюс +15% к доходу, −15% на кейсы и рамка «Кортеж». Пробный 3 дня — всего 39 ⭐ (или 30 дн. со скидкой 50% за 249 ⭐).")}</p>
     <button type="button" class="btn sm dc-club-btn-shine" data-act="dcCase" data-v="pack:convoy_club">${L("👑 Расширить через клуб")}</button>
@@ -171,8 +171,8 @@ function showClubPromoModal(force = false) {
     <span class="dc-super-badge">${L("👑 НОВИНКА В TELEGRAM · СКИДКА 50%")}</span>
     <h2>${L("Дядя Валера: открылся Закрытый Кортеж-клуб!")}</h2>
     <div class="dc-club-promo-cars">
-      <div class="dc-club-showcase"><img src="${encodeURI("Фото новых машин/maybach_pullman_club.webp")}" alt=""><b>Maybach S 680 Pullman</b><small>${L("Суперлегенда · Навсегда")}</small></div>
-      <div class="dc-club-showcase"><img src="${encodeURI("Фото новых машин/auruslimo.webp")}" alt=""><b>AURUS Komendant</b><small>${L("Суперлегенда · Навсегда")}</small></div>
+      <div class="dc-club-showcase"><img src="cars/maybach_pullman_club.webp?v=${IMGV}" alt=""><b>Maybach S 680 Pullman</b><small>${L("Суперлегенда · Навсегда")}</small></div>
+      <div class="dc-club-showcase"><img src="cars/auruslimo.webp?v=${IMGV}" alt=""><b>AURUS Komendant</b><small>${L("Суперлегенда · Навсегда")}</small></div>
     </div>
     <p>${L("«Племяш, в клубе сразу дают обе машины навсегда, +2 места в гараже, +15% к доходу, −15% на кейсы и золотую рамку профиля. Сейчас вход за 249 ⭐ вместо 500 — или попробуй 3 дня за 39 ⭐!»")}</p>
     <button type="button" class="btn dc-club-btn-shine" data-act="dcCase" data-v="pack:convoy_club">${L("👑 Посмотреть клуб · 50% скидка")}</button>
@@ -600,7 +600,7 @@ function closeOv() { const o = ov(); o.classList.remove("on", "quake"); o.innerH
 
 // ---------- мои тачки ----------
 function renderMy(flyId) {
-  const d = D(), own = d.cars.map(x => ({ x, c: CK[x.k], inc: carInc(x) }));
+  const d = D(), own = d.cars.map(x => ({ x, c: CK[x.k], inc: carInc(x) })).filter(o => o.c);
   const list = own.filter(o => d.filt < 0 || o.c.r === d.filt).sort((a, b) => b.inc - a.inc || b.c.p - a.c.p);
   $("dcBody").innerHTML = garageBar() + (own.length ? `<div class="dc-filters"><button class="${d.filt < 0 ? "on" : ""}" data-act="dcFilt" data-r="-1">${L("Все · {0}", own.length)}</button>${RC.map((r, i) => { const n = own.filter(o => o.c.r === i).length; return n ? `<button class="${d.filt === i ? "on" : ""}" style="--c:${r.c}" data-act="dcFilt" data-r="${i}"><i></i>${r.n} · ${n}</button>` : ""; }).join("")}</div>` +
     list.map(({ x, c, inc }) => {
