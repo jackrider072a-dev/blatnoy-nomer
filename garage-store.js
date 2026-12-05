@@ -320,6 +320,11 @@ const GarageMarket = (() => {
         shopBuy(STAR_BOX_ITEM);
         return;
       }
+      if (request.sku === 'garage_club_convoy' || request.sku === 'garage_club_convoy_3d') {
+        if (Platform.name === 'tg') { finish({native:true}); shopBuy(request.sku); return; }
+        finish({error:'unavailable'});
+        return;
+      }
       if (request.sku) {
         let key = request.choice ? 'plate:' + request.choice : request.product;
         if (key === featuredPackKey && request.variant === 'car') key += ':car';
