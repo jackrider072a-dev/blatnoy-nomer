@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101115">
 <title>Блатной номер — магазин гаража</title>
-<link rel="stylesheet" href="scrollbars.css?v=202612051719">
+<link rel="stylesheet" href="scrollbars.css?v=202612051720">
 
 <script>
 if (window.parent !== window && new URLSearchParams(location.search).has('embedded')) document.documentElement.classList.add('in-game');
@@ -472,7 +472,7 @@ addCase('museum','Музей скорости','theme',109,'Восемь суп�
 addCase('key3','Легендарный ключ','rank',39,'Случайная легендарная машина.','key3','m3e46',pools.key3,'Поворачивается ключ');
 addCase('key4','Мифический ключ','rank',69,'Случайная мифическая машина.','key4','lexuslfa',pools.key4,'Расходятся световые секции');
 addCase('key5','Ключ суперлегенды','rank',119,'Случайная машина-суперлегенда.','key5','amgone',pools.key5,'Поднимается световое кольцо', { late: true });
-addCase('star','Звёздный контейнер','rank',49,'70% мифическая · 30% суперлегенда.','star','chiron',tierCars([0,0,0,0,70,30],roadFleet),'Срабатывают три защёлки');
+addCase('star','Звёздный контейнер','rank',49,'85% мифическая · 15% суперлегенда.','star','chiron',tierCars([0,0,0,0,85,15],roadFleet),'Срабатывают три защёлки');
 addCase('gov97','АМР 97','plates',69,'Суперлегенда гарантирована. АМР 97 с цифрами 001, 007, 777 или 999.','gov97',null,govPlates,'Открывается коллекционный футляр',{ artId:'black', coverPlate:govPlates[2], highlight:true });
 addCase('sevens','Три семёрки','plates',29,'Одна легенда. В каждом номере три семёрки.','print',null,sevens,'Срабатывает печатный пресс',{ coverPlate:sevens[2], artId:'print' });
 addCase('platepick','Номер на выбор','plates',25,'Выбери буквы, цифры и регион из готовых вариантов.','platepick',null,[...clubPlates,...sevens,...govPlates],'Печатается выбранный номер',{ artId:'prem', coverPlate:clubPlates[0], pickOnly:true });
@@ -1242,7 +1242,7 @@ if (liveShop) {
         item.liveSku = payment?.sku;
         if (wasCoinCase) item.cost = cost;
         if (update.covers[item.id]) item.cover = update.covers[item.id];
-        const weights = coinWeights.get(item.id) || (item.id === 'star' ? [0,0,0,0,70,30] : null);
+        const weights = coinWeights.get(item.id) || (item.id === 'star' ? [0,0,0,0,85,15] : null);
         if (weights) item.pool = weights.flatMap((weight,tier) => {
           const ranked = liveFleet.filter(car => car.tier === tier);
           return weight ? ranked.map(car => ({...car,weight:weight / ranked.length})) : [];
