@@ -164,13 +164,15 @@ const AdminPanel = (() => {
 
     const holdBlock = `<div class="admin-overview admin-hold-grid">
       <section class="admin-card admin-donor admin-hold-card">
-        <div class="admin-card-head"><h3>Вывод звёзд · холд 21 день</h3><span class="adm-badge ok">${num(hold.availN)} пок. готово</span></div>
+        <div class="admin-card-head"><h3>Вывод звёзд · холд 21 день</h3><span class="adm-badge ok">${hold.botBalance != null ? `Баланс бота: ${num(hold.botBalance)} ★` : `${num(hold.availN)} пок. готово`}</span></div>
         <div class="admin-hold-nums">
           <div><small>Доступно к выводу</small><div class="admin-donor-value">${num(hold.availSt)} ★</div></div>
           <div><small>В холде (${num(hold.holdN)} пок.)</small><div class="admin-hold-val">${num(hold.holdSt)} ★</div></div>
+          ${hold.withdrawnSt ? `<div><small>Уже выведено</small><div class="admin-hold-out">${num(hold.withdrawnSt)} ★</div></div>` : ""}
         </div>
         <div class="admin-track admin-hold-track" aria-hidden="true"><i style="width:${availShare}%"></i></div>
-        <p class="admin-hint">В Telegram звёзды удерживаются 21 день с момента оплаты. Возвраты исключены.</p>
+        <p class="admin-hint">${hold.botBalance != null ? "Сверено с реальным балансом бота в Telegram (выводы учтены). Холд 21 день с момента оплаты." : "В Telegram звёзды удерживаются 21 день с момента оплаты. Возвраты исключены."}</p>
+        ${hold.withdrawals?.length ? `<details class="admin-days"><summary>Последние выводы (${hold.withdrawals.length})</summary><table><thead><tr><th scope="col">Дата</th><th scope="col">Сумма</th><th scope="col">Статус</th></tr></thead><tbody>${hold.withdrawals.map(w => `<tr><th scope="row">${w.date ? mskDateTime(w.date) : "—"}</th><td>${num(w.amount)} ★</td><td>${w.state === "pending" ? "⏳ в процессе" : "✅ выведено"}</td></tr>`).join("")}</tbody></table></details>` : ""}
       </section>
       <section class="admin-card admin-unlock-card">
         <h3>Ближайшая разблокировка</h3>
