@@ -211,6 +211,13 @@ const VK_ADAPTER = (() => {
         body: JSON.stringify({ launch: launch.toString(), action, task }), signal: AbortSignal.timeout?.(10000)
       }).then(r => r.json()).catch(() => ({ ok: false, error: "unavailable" }));
     },
+    redeemPromo(code, uid) {
+      const payload = launch.has("sign") ? { code, launch: launch.toString() } : { code, platform: "local", uid };
+      return fetch("https://blatnoy-nomer.blatnoy.workers.dev/promo/redeem", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload), signal: AbortSignal.timeout?.(10000)
+      }).then(r => r.json()).catch(() => ({ ok: false, error: "unavailable" }));
+    },
     buy: k => vkBridge.send("VKWebAppShowOrderBox", { type: "item", item: k })
       .then(r => {
         if (!r || r.success === false) return "cancelled";
@@ -382,6 +389,11 @@ const TG_ADAPTER = (() => {
     friends: () => api("/api/friends"),                         // { list, inc: заявки мне, out, code }
     friend: (a, extra) => api("/api/friend", Object.assign({ a }, extra), true),   // raw: текст ошибки («код не найден») — для игрока   // add (code | top) | accept | decline | cancel | remove
     admin: (a, extra) => api("/api/admin", Object.assign({ a }, extra), true),   // админка: сервер пускает только владельца (ADMIN_ID)
+    redeemPromo: code => !tg || !tg.initData ? Promise.resolve({ ok: false, error: "unavailable" }) :
+      fetch(SERVER + "/promo/redeem", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, initData: tg.initData }), signal: AbortSignal.timeout?.(10000)
+      }).then(r => r.json()).catch(() => ({ ok: false, error: "unavailable" })),
     // поделиться: красивое сообщение с кнопкой (Telegram 8.0+), иначе — обычное окно «переслать» со ссылкой
     share(text) {
       const plain = () => { try { tg.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(this.refLink) + "&text=" + encodeURIComponent(text)); return true; } catch (e) { return false; } };
@@ -472,6 +484,13 @@ const Platform = (() => {
     friends: () => a.friends ? a.friends() : Promise.resolve(null),
     friend: (act, extra) => a.friend ? a.friend(act, extra) : Promise.resolve(null),
     admin: (act, extra) => a.admin ? a.admin(act, extra) : Promise.resolve(null),
+    redeemPromo(code, uid) {
+      if (a.redeemPromo) return a.redeemPromo(code, uid);
+      return fetch("https://blatnoy-nomer.blatnoy.workers.dev/promo/redeem", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, platform: a.name || "local", uid }), signal: AbortSignal.timeout?.(10000)
+      }).then(r => r.json()).catch(() => ({ ok: false, error: "unavailable" }));
+    },
     // цель в Яндекс Метрике — счётчик есть только в сборке tg (metrika-tg.html), на других площадках ничего не делает
     track(goal, params) { try { if (window.ym && window.YM_ID) ym(YM_ID, "reachGoal", goal, params); } catch (e) {} },
     load: () => a.load ? a.load() : Promise.resolve(null),

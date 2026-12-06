@@ -140,6 +140,36 @@ nav button em#carsDot{display:none}
 .pcar .dc-frame{margin-top:6px;cursor:default}
 .pcar .dc-fr{min-width:0;min-height:0;padding:5px 12px}
 .pcar .dc-fr .plate{--ph:28px;--pf:17px}
+
+/* Тюнинг использует рамку редкости, номер и кнопки существующего гаража. */
+.dc-tuning-card{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;text-align:left}
+.dc-tuning-card span,.dc-tuned-label{color:var(--rc);font-size:11px}
+.dc-tuning-catalog-link{margin:5px 0 10px}
+.dc-tuning,.dc-tuning-catalog{text-align:left}
+.dc-tuning-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.dc-tuning-head h2{margin:0;line-height:1.1;text-align:left}
+.dc-tuning-head span{display:block;margin-bottom:4px;color:var(--rc);font-size:12px;font-weight:800}
+.dc-tuning-head button{flex:0 0 auto;min-width:40px;min-height:36px}
+.dc-tuning-scene{padding:9px;border:1px solid color-mix(in srgb,var(--rc) 62%,var(--line));border-radius:14px;background:radial-gradient(ellipse at 50% 62%,color-mix(in srgb,var(--rc) 25%,#161e32),#131a2b 75%)}
+.dc-tuning-scene>img{display:block;width:100%;padding:8px 2px 2px;aspect-ratio:1.95;object-fit:contain;filter:drop-shadow(0 8px 8px #0009)}
+.dc-tuning-scene .dc-frame{cursor:default;margin-top:6px}
+.dc-tuning-view{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.dc-tuning-view button{min-height:36px}
+.dc-tuning-spec{display:grid;gap:6px;margin:11px 0;color:#cbd4e9;font-size:12px;line-height:1.4}
+.dc-tuning-spec p{margin:0}
+.dc-tuning-spec b{display:inline-block;margin-right:4px;color:var(--text,#eef3ff)}
+.dc-tuning-actions{margin-top:6px}
+.dc-tuning-samples{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin-top:10px}
+.dc-tuning-samples button{min-height:33px;font-size:10px}
+.dc-tuning-catalog details{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:#141d31;overflow:hidden}
+.dc-tuning-catalog summary{padding:10px;color:var(--rc,#e7ecf8);cursor:pointer;font-weight:750}
+.dc-tuning-catalog article{padding:10px;border-top:1px solid var(--line);font-size:12px;line-height:1.4}
+.dc-tuning-catalog h3{font-size:15px;margin:3px 0;color:var(--rc,#e7ecf8)}
+.dc-tuning-catalog p{margin:4px 0;color:#cbd4e9}
+.dc-tuning-catalog small{color:var(--dim)}
+.dc-tuning-catalog article button{margin-top:5px}
+.dc-tuning-catalog article img{display:block;width:100%;margin:6px auto;aspect-ratio:2;object-fit:contain}
+.dc-tuning-catalog article a{display:block;color:#a6c7ff;font-size:11px;margin-top:5px}
 /* выбор тачки в редакторе профиля */
 .pfcars{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px}
 .pfcars button{border:2px solid color-mix(in srgb,var(--rc) 40%,#2a3350);border-radius:10px;background:#0e1220;padding:4px;cursor:pointer;color:#cfd6e6;font:bold 9.5px Arial;line-height:1.15}

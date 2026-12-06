@@ -65,6 +65,10 @@ const clubArt = c => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<
 const nyArt = c => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300"><defs><radialGradient id="g" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="${RC[c.r].c}" stop-opacity=".55"/><stop offset="1" stop-color="${RC[c.r].c}" stop-opacity="0"/></radialGradient></defs><ellipse cx="320" cy="160" rx="300" ry="140" fill="url(#g)"/><text x="320" y="210" font-size="170" text-anchor="middle">${c.ico}</text><text x="190" y="90" font-size="44" text-anchor="middle" fill="#fff" opacity=".8">❄</text><text x="470" y="120" font-size="32" text-anchor="middle" fill="#fff" opacity=".6">❄</text></svg>`);
 const CLUB_CARS = new Set(["aurus_komendant_club"]);
 const img = k => k === "maybach_pullman_club" ? `cars/maybach_pullman_club.webp?v=${IMGV}` : CLUB_CARS.has(k) ? clubArt(CK[k]) : CK[k] && CK[k].ny && !NY_PHOTO.has(k) ? nyArt(CK[k]) : `cars/${k}.webp?v=${IMGV}${CLEAN ? "c" : ""}`;   // у фото без логотипов своя метка — кэш не подсунет старые с логотипами
+const tuning = TUNING_DEMO && !CLEAN && !NOBRAND ? window.CarTuning : null;
+const tuningKit = (c, x) => c && !c.ny && !x?.w && tuning?.installed(c.k, 1);
+const activeKit = (c, x) => x?.tune === 1 ? tuningKit(c, x) : null;
+const tuningPhoto = (c, kit) => kit ? `tuning-art/${kit.art}.webp?v=1` : img(c.k);
 // авторы фото (Wikimedia Commons): ключ — [автор, лицензия]
 const CREDITS = { granta: ["Ilya Plekhanov", "CC BY-SA 4.0"], logan: ["Mihnea Lazăr", "CC BY-SA 4.0"], solaris: ["Kevauto", "CC BY-SA 4.0"], rio: ["Vauxford", "CC BY-SA 4.0"],
   polo: ["M 93", "CC BY-SA 3.0 DE"], vesta: ["Throwawayacc222", "CC0"], octavia: ["Mike-fiesta", "CC BY-SA 4.0"], passat: ["M 93", "CC BY-SA 3.0 DE"], mazda6: ["Vauxford", "CC BY-SA 4.0"],
@@ -350,25 +354,34 @@ window.DC_ADMIN = { list: () => CARS.map(c => [c.k, c.n, c.r, RC[c.r].n]), give:
   clear: () => takeCar("all") };
 
 // ---------- тачка в профиле ----------
-// В снимок гаража (его видят друзья и рейтинг) добавляется car: [ключ тачки, номер на ней или null]
+// В снимке гаража car: [ключ тачки, номер или null, идентификатор тюнинга при наличии].
 const shownCar = () => { const d = D(), x = d.show != null && d.cars.find(v => v.id === d.show); if (!x) { d.show = null; return null; } return x; };
 const _garageSnap = garageSnap;
 garageSnap = function () {
   const g = _garageSnap(), x = shownCar();
-  if (x) { const p = x.pl != null && plateById(x.pl); g.car = [x.k, p ? [p.l1 + p.d + p.l23, p.reg, p.tier] : null]; }
+  if (x) {
+    const p = x.pl != null && plateById(x.pl);
+    g.car = [x.k, p ? [p.l1 + p.d + p.l23, p.reg, p.tier] : null];
+    if (activeKit(CK[x.k], x)) g.car.push(x.tune);
+  }
   g.cs = D().cars.slice(0, 40).map(v => v.k);              // все тачки игрока — для админки (список «Тачки игрока»)
   return g;
 };
 const _cleanSnap = cleanSnap;
 cleanSnap = function (g) {                                 // чужой снимок: тачку берём только из известного списка
   const r = _cleanSnap(g);
-  if (r && g && Array.isArray(g.car) && CK[g.car[0]]) r.car = [g.car[0], Array.isArray(g.car[1]) ? g.car[1] : null];
+  if (r && g && Array.isArray(g.car) && Object.hasOwn(CK, g.car[0])) {
+    const [key, plate, tune] = g.car;
+    r.car = [key, Array.isArray(plate) ? plate : null];
+    if (tuning?.installed(key, tune)) r.car.push(tune);
+  }
   return r;
 };
 function profCarHTML(car) {
   const c = CK[car[0]], R = RC[c.r], p = car[1] ? snapPlate(car[1]) : null;
+  const kit = tuning?.installed(c.k, car[2]);
   return `<div class="pcar" style="--rc:${R.c}"><div class="pcar-h"><span>${L("🚘 Тачка")}</span><b>${R.tag}</b></div>
-    <img src="${img(c.k)}" alt=""><div class="pcar-n">${escapeHTML(c.n)}</div>
+    <img src="${tuningPhoto(c, kit)}" alt=""><div class="pcar-n">${escapeHTML(c.n)}</div>${kit ? `<small class="dc-tuned-label">${escapeHTML(kit.title)}</small>` : ""}
     ${p ? `<div class="dc-frame${p.tier === c.r ? " pair" : ""}" style="--pc:${TIERS[p.tier].color}"><span class="dc-fr">${plateHTML(p)}</span></div>` : ""}</div>`;
 }
 const _profCardHTML = profCardHTML;
@@ -383,7 +396,7 @@ openProfile = function () {                                // в редакто�
   const ed = document.querySelector("#mbox .pfedit"); if (!ed) return;
   const d = D(), list = d.cars.map(x => ({ x, c: CK[x.k] })).sort((a, b) => b.c.r - a.c.r || b.c.p - a.c.p).slice(0, 30);
   ed.insertAdjacentHTML("beforeend", `<label>${L("🚘 Тачка в профиле — одна, её видят все")}</label>
-    <div class="pfcars">${list.length ? list.map(({ x, c }) => `<button class="${d.show === x.id ? "on" : ""}" style="--rc:${RC[c.r].c}" data-act="dcShow" data-id="${x.id}"><img src="${img(c.k)}" alt=""><span>${escapeHTML(c.n)}</span></button>`).join("") : `<p class="hint">${L("Тачек пока нет — открой контейнер в магазине.")}</p>`}</div>`);
+    <div class="pfcars">${list.length ? list.map(({ x, c }) => `<button class="${d.show === x.id ? "on" : ""}" style="--rc:${RC[c.r].c}" data-act="dcShow" data-id="${x.id}"><img src="${tuningPhoto(c, activeKit(c, x))}" alt=""><span>${escapeHTML(c.n)}</span></button>`).join("") : `<p class="hint">${L("Тачек пока нет — открой контейнер в магазине.")}</p>`}</div>`);
 };
 
 // ---------- звук ----------
@@ -471,7 +484,7 @@ function carView(c, x, fly) {
   const frame = `<div class="dc-frame${p ? "" : " empty"}${pair ? " pair" : ""}" style="--pc:${p ? TIERS[p.tier].color : "#8d99b3"}" ${x && x.id ? `data-act="dcPick" data-id="${x.id}"` : ""}>
     <span class="dc-fr">${p ? `<span class="dc-fly${fly ? " go" : ""}">${plateHTML(p)}</span>` : `<span class="dc-add">${L("＋ Повесить номер")}</span>`}</span>
     ${p ? `<span class="dc-fl" style="color:${TIERS[p.tier].color}">${TIERS[p.tier].name}${pair ? " · " + (pairK(c, x, p) === NY_PAIR ? L("🎄 праздничная пара ×2") : L("💎 пара")) : ""}</span>` : ""}</div>`;
-  return `<div class="dc-car${isWinter(c, x) ? " dc-winter" : ""}" data-k="${c.k}"><img src="${img(c.k)}" alt=""></div>${frame}`;
+  return `<div class="dc-car${isWinter(c, x) ? " dc-winter" : ""}" data-k="${c.k}"><img src="${tuningPhoto(c, activeKit(c, x))}" alt=""></div>${frame}`;
 }
 function fitPlates() {}
 addEventListener("resize", () => fitPlates());
@@ -505,6 +518,7 @@ function renderCars() {
       ${idle ? `<p style="margin:0;color:#ff8a98">${L("🚫 Без номера стоят: {0}", idle)}</p>` : ""}
     </div>${carGoal(d)}
     <div class="dc-seg">${[["my", L("🚘 Мои тачки · {0}", d.cars.length + "/" + cap())], ["coll", L("🏆 Коллекция")]].map(([k, t]) => `<button class="${d.sub === k ? "on" : ""}" data-act="dcSub" data-v="${k}">${t}</button>`).join("")}</div>
+    ${tuning ? '<button type="button" class="btn alt dc-tuning-catalog-link" data-act="dcTuningCatalog">Каталог обвесов и дисков</button>' : ''}
     <div id="dcBody"></div>`;
   if (d.sub === "my") renderMy(); else renderColl();
 }
@@ -610,11 +624,89 @@ function renderMy(flyId) {
       return `<div class="dc-card${inc ? "" : " idle"}" style="--rc:${RC[c.r].c}" id="dcc${x.id}"><span class="dc-tag">${RC[c.r].tag}</span>${carView(c, x, flyId === x.id)}
         <div class="dc-crow"><div class="t"><b>${c.n}</b>${p ? `<small>${L("+{0}/30 сек", fmt(inc * PAY_SEC))}${pair ? " · ×" + pk : ""}${isWinter(c, x) ? " · " + L("❄️ +25%") : ""}</small>` : `<small class="no">${L("🚫 без номера — не зарабатывает")}</small>`}${needPair ? `<button type="button" class="dc-need-pair" data-act="dcPick" data-id="${x.id}">${L("✨ Подобрать пару ×1.5")}</button>` : ""}</div>
         <button class="btn sm${p ? " alt" : " green"}" data-act="dcPick" data-id="${x.id}">🔢 ${p ? L("Сменить") : L("Номер")}</button></div>
+        ${tuningKit(c, x) ? `<button type="button" class="dc-act dc-tuning-card" data-act="dcTune" data-id="${x.id}"><b>Тюнинг</b><span>${escapeHTML(activeKit(c, x)?.title || "Заводской вид")}</span></button>` : ""}
         <div class="dc-acts"><button class="dc-act${d.show === x.id ? " on" : ""}" data-act="dcShow" data-id="${x.id}">${d.show === x.id ? L("✓ Стоит в профиле") : L("👤 В профиль")}</button>${starterProtected(d, x) ? `<small>${L("Продажа после первой выплаты")}</small>` : `<button class="dc-act sell" data-act="dcSell" data-id="${x.id}">${L("Продать за {0} 💰", fmt(c.p * SELL))}</button>`}</div></div>`;
     }).join("") : `<div class="dc-empty">${L("Тачек пока нет — открой контейнер в магазине.")}</div>`);
   fitPlates($("dcBody")); refreshDisabled();
   showClubPromoModal(false);
 }
+
+function openTuning(id) {
+  const d = D(), x = d.cars.find(car => car.id === id), c = x && CK[x.k];
+  const kit = tuningKit(c, x);
+  if (!kit) return;
+  const installed = activeKit(c, x) ? 1 : 0;
+  const p = plateById(x.pl);
+  const samples = d.cars.filter(car => tuningKit(CK[car.k], car));
+  openModal(`<section id="dcTuning" class="dc-tuning" style="--rc:${RC[c.r].c}" data-id="${id}">
+    <div class="dc-tuning-head"><div><span>Тюнинг</span><h2>${escapeHTML(c.n)}</h2></div>
+      <button type="button" class="btn alt sm" data-act="closeModal" aria-label="Закрыть">✕</button></div>
+    <div class="dc-tuning-scene">
+      <div class="dc-tuning-view" role="group" aria-label="Вид машины">
+        <button type="button" class="dc-act" data-act="dcTunePreview" data-v="0">Заводской</button>
+        <button type="button" class="dc-act" data-act="dcTunePreview" data-v="1">${escapeHTML(kit.title)}</button>
+      </div>
+      <img id="dcTuningPhoto" src="${img(c.k)}" alt="${escapeHTML(c.n)}">
+      ${p ? `<div class="dc-frame${p.tier === c.r ? " pair" : ""}" style="--pc:${TIERS[p.tier].color}"><span class="dc-fr">${plateHTML(p)}</span></div>` : ""}
+    </div>
+    <div class="dc-tuning-spec"><p><b>Кузов</b> ${escapeHTML(kit.body)}</p><p><b>Диски</b> ${escapeHTML(kit.wheels)}</p></div>
+    <button type="button" id="dcTuningApply" class="btn green" data-act="dcTuneApply"></button>
+    <div class="row dc-tuning-actions"><button type="button" class="btn alt sm" data-act="dcTuneProfile" data-id="${id}">${d.show === id ? "Открыть профиль" : "Показать в профиле"}</button>
+      <button type="button" class="btn alt sm" data-act="dcTuningCatalog">Весь каталог</button></div>
+    ${samples.length > 1 ? `<div class="dc-tuning-samples" aria-label="Другие машины">${samples.map(car =>
+      `<button type="button" class="dc-act${id === car.id ? " on" : ""}" ${id === car.id ? 'aria-current="true"' : ""} data-act="dcTune" data-id="${car.id}">${escapeHTML(CK[car.k].n)}</button>`).join("")}</div>` : ""}
+  </section>`);
+  $("mbox").scrollTop = 0;
+  previewTuning(installed || 1);
+}
+
+function previewTuning(look) {
+  const panel = $("dcTuning");
+  const x = panel && D().cars.find(car => car.id === +panel.dataset.id), c = x && CK[x.k];
+  const kit = tuningKit(c, x);
+  if (!kit || (look !== 0 && look !== 1)) return;
+  panel.dataset.look = look;
+  const photo = $("dcTuningPhoto");
+  photo.src = tuningPhoto(c, look ? kit : null);
+  photo.alt = `${c.n}, ${look ? kit.title : "заводской вид"}`;
+  for (const btn of panel.querySelectorAll("[data-act=dcTunePreview]")) {
+    const selected = +btn.dataset.v === look;
+    btn.setAttribute("aria-pressed", String(selected));
+    btn.classList.toggle("on", selected);
+  }
+  const apply = $("dcTuningApply");
+  apply.disabled = look === (activeKit(c, x) ? 1 : 0);
+  apply.textContent = apply.disabled ? "Установлено" : look ? "Установить комплект" : "Вернуть заводской вид";
+}
+
+function openTuningCatalog() {
+  if (!tuning) return;
+  const reference = key => {
+    const item = tuning.references[key];
+    return item ? `<a href="${escapeHTML(item[1])}" target="_blank" rel="noopener noreferrer">${escapeHTML(item[0])} ↗</a>` : "";
+  };
+  const rows = Object.values(tuning.kits);
+  const descriptions = [0, 2, 3, 5].map(rarity => `<details${rarity === 5 ? " open" : ""}>
+    <summary style="--rc:${RC[rarity].c}">${RC[rarity].n} · ${rows.filter(kit => kit.rarity === rarity).length}</summary>
+    ${rows.filter(kit => kit.rarity === rarity).map(kit => {
+      const x = D().cars.find(car => car.k === kit.key && tuningKit(CK[car.k], car));
+      return `<article><b>${escapeHTML(kit.model)}</b><h3>${escapeHTML(kit.title)}</h3>
+        <p>${escapeHTML(kit.body)}</p><p><b>Диски:</b> ${escapeHTML(kit.wheels)}</p>
+        ${x ? `<button type="button" class="btn alt sm" data-act="dcTune" data-id="${x.id}">Примерить</button>` : '<small>Концепт</small>'}
+        ${reference(kit.key)}</article>`;
+    }).join("")}</details>`).join("");
+  openModal(`<section class="dc-tuning-catalog"><div class="dc-tuning-head"><h2>Обвесы и диски</h2>
+    <button type="button" class="btn alt sm" data-act="closeModal" aria-label="Закрыть">✕</button></div>
+    ${descriptions}<details><summary>Идеи для новых машин и сборок</summary>
+    <article><b>Lada Kalina II</b><h3>Дорожный спорт</h3><img src="tuning-art/kalina-sport.webp" alt="Белая Lada Kalina II на серебристых дисках">
+    <p>Штатные арки, бампер и небольшие вентиляционные вставки в духе Kalina NFR, короткий спойлер и серебристые диски.</p>${reference("kalina")}</article>
+    <article><b>BMW M4 Competition G82</b><h3>Карбоновый пакет</h3><img src="tuning-art/m4-performance.webp" alt="Белая BMW M4 Competition с карбоновыми накладками">
+    <p>Тонкий карбоновый сплиттер, накладки на пороги и короткий лип-спойлер по мотивам M Performance.</p>${reference("m4")}</article>
+    <article><b>Lada Granta</b><h3>Опер-стайл</h3><p>Второй комплект на будущее. Тёмный кузов и стёкла, заводская высота и простые стальные диски.</p></article>
+    </details></section>`);
+  $("mbox").scrollTop = 0;
+}
+
 function pickPlate(id) {
   const x = D().cars.find(v => v.id === id), c = CK[x.k];
   const on = new Map(D().cars.filter(v => v.pl != null).map(v => [v.pl, v]));
@@ -688,6 +780,31 @@ function sellCar(id) {
   d.cars = d.cars.filter(v => v.id !== id); gain(c.p * SELL); Snd.sell(); fx.fly(innerWidth / 2, innerHeight / 2, 10); toast(L("Продано: +{0} 💰", fmt(c.p * SELL))); save();
 }
 Object.assign(ACTS, {
+  dcTune: d => openTuning(+d.id),
+  dcTunePreview: d => previewTuning(+d.v),
+  dcTuneApply: () => {
+    const panel = $("dcTuning");
+    const x = panel && D().cars.find(car => car.id === +panel.dataset.id), c = x && CK[x.k];
+    if (!tuningKit(c, x)) return;
+    const look = +panel.dataset.look;
+    if (look === 1) x.tune = look;
+    else if (look === 0) delete x.tune;
+    else return;
+    save();
+    if (D().show === x.id) sendState();
+    if (tab === "cars") renderMy();
+    previewTuning(look);
+  },
+  dcTuneProfile: d => {
+    const x = D().cars.find(car => car.id === +d.id);
+    if (!x || !tuningKit(CK[x.k], x)) return;
+    D().show = x.id;
+    save(); sendState();
+    if (tab === "cars") renderMy();
+    openModal(`${myCard(false)}<div class="row"><button type="button" class="btn alt" data-act="dcTune" data-id="${x.id}">К тюнингу</button><button type="button" class="btn alt" data-act="closeModal">Закрыть</button></div>`);
+    $("mbox").scrollTop = 0;
+  },
+  dcTuningCatalog: () => openTuningCatalog(),
   dcSub: d => { D().sub = d.v === "coll" ? "coll" : "my"; renderCars(); },
   dcCase: () => ACTS.shop(),
   dcFull: () => fullModal(),
@@ -741,5 +858,32 @@ if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
   if (dp === "2") setTimeout(() => fullModal(), 250);
 }
 window.onModalClosedClubPromo = () => showClubPromoModal(false);
-setTimeout(() => showClubPromoModal(false), 1800);
+if (tuning) {
+  const d = D();
+  S.daily.last = todayStr();
+  S.paid.clubPromo = 1;
+  if (!d.tuningDemoSeed) {
+    d.tuningDemoSeed = 1;
+    d.legacyRewards = true;
+    d.slots = 2;
+    S.tut = -1;
+    S.set.music = false;
+    S.set.sfx = false;
+    S.prof.nick = "Гараж № 97";
+    for (const [key, number] of [["chiron", "А777МР97"], ["p911", "О911ОО77"], ["bmw5", "В555МВ77"], ["granta", "К384АР38"], ["elka", "М222ММ38"]]) {
+      const c = CK[key], p = customPlate(parsePlate(number), c.r);
+      p.lock = true; p.dcLock = true;
+      S.plates.push(p);
+      awardCar(c).x.pl = p.id;
+    }
+    save();
+  }
+  window.addEventListener("load", () => {
+    d.sub = "my"; d.filt = -1;
+    renderAll(); openTab("cars");
+    const x = d.cars.find(car => car.k === "chiron" && tuningKit(CK[car.k], car))
+      || d.cars.find(car => tuningKit(CK[car.k], car));
+    if (x) openTuning(x.id);
+  });
+} else setTimeout(() => showClubPromoModal(false), 1800);
 })();

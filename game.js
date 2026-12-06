@@ -67,7 +67,9 @@ const PARK = 0.15;                         // «Сдача в аренду»: +1
 // слияние: сколько номеров редкости t нужно на один номер редкости t+1. Чем выше, тем больше нужно — иначе цепочка слияний
 // умножает деньги быстрее, чем игрок успевает их тратить (из 81 обычного за 8 тыс. выходила легенда за 20 тыс.)
 const MERGE_NEED = [3, 5, 8, 12, 15];      // v5: слияние наверху «с потерей» (12 блатных дороже легенды) — легенды и суперлегенды снова редкость
-const SAVE_KEY = "blatnoy_nomer_v3";       // новый ключ = у всех чистый старт после ребаланса
+const TUNING_DEMO = !!window.CarTuning && (location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname))
+  && new URLSearchParams(location.search).get("demoTuning") === "1";
+const SAVE_KEY = TUNING_DEMO ? "blatnoy_tuning_demo_v1" : "blatnoy_nomer_v3";
 const DAILY = [200, 400, 700, 1200, 2000, 3500, "prem"];
 const BUYER_MIN = 70, BUYER_MAX = 160;
 const START_COINS = 500;
@@ -106,7 +108,8 @@ const fresh = () => ({
   soc: { resp: 0 },                                     // сколько респектов гаражу игрок уже видел (Telegram)
   bot: { on: true, pack: "basic", sell: -2, merge: -1, reserve: 0, wish: [], log: [], n: 0, found: 0 },   // помощник: вкл, бланк, что продавать (-2 — как авто-продажа), автослияние до редкости (-1 — нет), запас денег, «ищу номер», журнал
   cos: { own: [], hold: "", fx: "", gar: "" },          // оформление за монеты: купленное (own: "hold:gold"), что надето
-  prof: { nick: "", ava: "😎", frame: "base", bio: "", pins: [] }   // профиль: ник, аватар, рамка, статус, закреплённые номера (id, до 3)
+  prof: { nick: "", ava: "😎", frame: "base", bio: "", pins: [] },   // профиль: ник, аватар, рамка, статус, закреплённые номера (id, до 3)
+  promos: [], promoQueue: [], promoUid: ""
 });
 let S = fresh();
 let tonAds = null, tonAdsBusy = false, tonAdsNextCheck = 0, tonAdsReturnNotice = false;
@@ -125,6 +128,9 @@ function normalize(r) {                              // сохранение (л
   s.bot = Object.assign(fresh().bot, r.bot); if (!Array.isArray(s.bot.wish)) s.bot.wish = []; if (!Array.isArray(s.bot.log)) s.bot.log = [];
   s.cos = Object.assign(fresh().cos, r.cos); if (!Array.isArray(s.cos.own)) s.cos.own = [];
   s.prof = Object.assign(fresh().prof, r.prof); if (!Array.isArray(s.prof.pins)) s.prof.pins = [];
+  if (!Array.isArray(s.promos)) s.promos = [];
+  if (!Array.isArray(s.promoQueue)) s.promoQueue = [];
+  if (typeof s.promoUid !== "string" || s.promoUid.length < 4) s.promoUid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   s.story = Object.assign(fresh().story, r.story); s.story.ev = Object.assign({}, s.story.ev);
   if (!r.story) s.tut = r.drawn > 0 ? -1 : 0;                              // сейв до сюжета: опытным игрокам обучение не показываем
   if (!r.carTutorial && s.tut >= 3) s.tut += 2;                            // в обучение добавились два шага после первого номера
@@ -1129,6 +1135,11 @@ function renderMore() {
   ${isAdmin ? `<button class="btn red" data-act="admin">🛠 Админка</button>` : ""}
   ${Platform.canPay ? `<button class="btn star" data-act="shop">${shopIco()} ${L("Магазин — деньги, номера, ×2 навсегда")}</button>` : ""}
   ${Platform.name === "vk" && S.tut === -1 && vkPostTasks.length ? `<button class="btn alt" type="button" data-act="vkPostTasks">🎯 Задания ВКонтакте</button>` : ""}
+  <div class="card"><h3>${L("🎟 Промокод")}</h3>
+    <p>${L("Введи промокод из наших соцсетей или к празднику и получи бонус.")}</p>
+    <div class="promorow"><input id="promoIn" maxlength="32" placeholder="${L("Например: BLAT777")}" autocomplete="off"><button class="btn green sm" id="promoBtn" data-act="promoRedeem">${L("Применить")}</button></div>
+    ${S.promoQueue.length ? `<div class="promoq"><small>${L("Ждут места в гараже: {0}", S.promoQueue.length)}</small><button class="btn sm star" data-act="promoClaimQueue">${L("Забрать")}</button></div>` : ""}
+  </div>
   ${questsHTML()}
   ${Platform.canShare ? `<div class="card"><h3>${L("🤝 Пригласи друга")}</h3><p>Блатной номер, машины и «Гараж мечты» за приглашённых друзей.</p>
     ${refs.n ? `<p style="font-size:13px;color:#8d99b3">${L("Пришли по твоей ссылке: {0} · втянулись: {1}", refs.n, refs.done)}</p>` : ""}
@@ -1163,6 +1174,7 @@ function renderMore() {
   <div class="hint">${L("Игра вымышленная: все истории, владельцы и слухи придуманы, любые совпадения случайны. «Блатными» в народе называют номера, которые считают статусными. Внутриигровые монеты нельзя обменять на реальные деньги и призы.")}</div>`;
   $("tab-more").innerHTML = h;
   const sel = $("autoSel"); if (sel) sel.onchange = () => { S.set.auto = +sel.value; save(); };
+  const pi = $("promoIn"); if (pi) pi.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); redeemPromoCode(); } };
 }
 const PREST_DIV = 3000000;                              // v5: «связи» за переезд — от заработанного за забег
 const prestigeGain = () => Math.floor(Math.sqrt(S.earnedRun / PREST_DIV));
@@ -1172,6 +1184,9 @@ function doPrestige() {
   const n = fresh(); Object.assign(n, keep); n.pts = S.pts + g; n.prest = S.prest + 1; n.nid = S.nid; n.coins = START_COINS + 200 * n.pts;
   n.refPromptAt = S.refPromptAt;
   n.vkPostRewards = S.vkPostRewards;
+  n.promos = S.promos;
+  n.promoQueue = S.promoQueue;
+  n.promoUid = S.promoUid;
   S = n; pending = null; closeModal(); cinemaQueue.length = 0;
   enqueueCinema({ color: "#ffb300", bg: "#3a2a05", big: true, icon: "🏛", top: L("Переезд в Москву"), title: L("НОВАЯ ЖИЗНЬ"), value: g, valueLabel: L("СВЯЗИ ПОЛУЧЕНО"), valueIcon: "⭐",
     x: L("Всего ⭐ {0}: +{1}% к доходу и ×{2} к удаче", n.pts, n.pts * 10, Math.pow(1.03, n.pts).toFixed(2)), sub: L("Деньги, гараж и апгрейды обнулены — зато теперь всё идёт быстрее") });
@@ -2900,6 +2915,56 @@ function claimPaid(tries, afterPay, adOnly = false) {
   });
 }
 setInterval(() => { if ((srvOK || Platform.direct) && !document.hidden) claimPaid(1); }, 90000);
+
+// ----- промокоды: активация на всех площадках и очередь наград при полном гараже -----
+let promoBusy = false;
+const isPlateRewardItem = item => item === "blat" || item === "legend" || /^tier_[0-5]$/.test(item) || /^plate_/.test(item);
+function redeemPromoCode() {
+  if (promoBusy) return;
+  const inp = $("promoIn"), btn = $("promoBtn");
+  const code = ((inp && inp.value) || "").trim().toUpperCase().replace(/\s+/g, "");
+  if (!code) return toast(L("Введи промокод"));
+  if (!/^[A-ZА-ЯЁ0-9_-]{2,32}$/.test(code)) return toast(L("Неверный формат промокода"));
+  if (S.promos.includes(code)) return toast(L("Ты уже активировал этот промокод"));
+  promoBusy = true; if (btn) btn.disabled = true;
+  Platform.redeemPromo(code, S.promoUid).then(j => {
+    promoBusy = false; if (btn) btn.disabled = false;
+    if (!j || !j.ok) {
+      const err = j && j.error;
+      if (err === "already_used") { if (!S.promos.includes(code)) { S.promos.push(code); save(); } return toast(L("Ты уже активировал этот промокод")); }
+      if (err === "not_found") return toast(L("Промокод не найден или уже не действует"));
+      if (err === "expired") return toast(L("Срок действия промокода истёк"));
+      if (err === "limit_reached") return toast(L("Лимит активаций промокода исчерпан"));
+      if (err === "invalid_code") return toast(L("Неверный формат промокода"));
+      return toast(L("Сервер не отвечает — попробуй чуть позже"));
+    }
+    const usedCode = j.code || code;
+    if (!S.promos.includes(usedCode)) S.promos.push(usedCode);
+    if (inp) inp.value = "";
+    if (isPlateRewardItem(j.item) && S.plates.length >= slots()) {
+      S.promoQueue.push({ code: usedCode, item: j.item, title: j.title || "" });
+      save(); cloudFlush(true); renderMore();
+      return toast(L("🎟 Промокод принят! Освободи место в гараже и нажми «Забрать»"));
+    }
+    shopGrant(j.item, L("🎟 Промокод {0}: {1}!", usedCode, j.title || ""));
+    save(); cloudFlush(true); renderAll();
+  });
+}
+function claimPromoQueue() {
+  if (!S.promoQueue.length) return;
+  let granted = 0;
+  while (S.promoQueue.length) {
+    const q = S.promoQueue[0];
+    if (isPlateRewardItem(q.item) && S.plates.length >= slots()) {
+      if (!granted) toast(L("Освободи место в гараже, чтобы забрать номер"));
+      break;
+    }
+    S.promoQueue.shift();
+    shopGrant(q.item, L("🎟 Промокод {0}!", q.code));
+    granted++;
+  }
+  if (granted) { save(); cloudFlush(true); renderAll(); }
+}
 let shopBusy = false;
 function shopBuy(k) {
   if (hasFeaturedShop() && k === "starter" && !starterOn()) return;
@@ -3431,9 +3496,31 @@ function admPromo() {
     <div class="admline"><span>Кому:</span><select id="gaDays">${opt([["1", "заходили за сутки"], ["7", "за 7 дней"], ["30", "за 30 дней"], ["0", "всем игрокам"]], "7")}</select></div>
     <label class="admline chk"><input type="checkbox" id="gaNote" checked> написать от бота (тем, кто разрешил)</label>
     <input id="gaText" placeholder="Подпись (необязательно): Спасибо, что играете!">
-    <button class="btn red" data-act="admGiftAll">🎁 Подарить всем</button><p class="asec-hint">Срабатывает со второго нажатия — чтобы не подарить случайно.</p></section>`);
+    <button class="btn red" data-act="admGiftAll">🎁 Подарить всем</button><p class="asec-hint">Срабатывает со второго нажатия — чтобы не подарить случайно.</p></section>
+    <section class="asec"><div class="asec-h"><span>🎟</span><b>Промокоды</b></div>
+    <input id="prCode" maxlength="32" placeholder="Код, напр. NY2027">
+    <select id="prItem">${opt([["cash_s", "💵 Пачка денег (30 мин дохода)"], ["cash_l", "💼 Чемодан денег (3 ч дохода)"], ["blat", "🚘 Блатной номер"], ["legend", "👑 Легенда"], ["tier_5", "💎 Суперлегенда"], ["x2", "×2 доход навсегда"], ["coins", "💰 Монеты — сколько укажешь"], ["buff", "🔥 Доход ×2 на N часов"], ["pts", "⭐ Связи — сколько укажешь"], ["custom", "✏️ Свой код предмета (plate_..., cos_..., car_...)"]], "cash_s")}</select>
+    <input id="prVal" placeholder="Количество (или свой код предмета)">
+    <div class="admline"><span>Лимит (0=∞):</span><input id="prMax" type="number" min="0" value="0" style="max-width:90px"><span>Часов (0=∞):</span><input id="prHours" type="number" min="0" max="8760" value="0" style="max-width:90px"></div>
+    <input id="prTitle" maxlength="80" placeholder="Подпись награды (необязательно)">
+    <button class="btn green" data-act="admPromoCreate">🎟 Создать промокод</button>
+    <div id="admPromoList" class="apromolist"><p class="aload">Загружаю…</p></div></section>`);
   Platform.admin("ev").then(j => { const el = $("admEv"); if (!el) return;
     el.className = "abanner" + (j && j.ok && j.ev ? " ev" : ""); el.innerHTML = !j || !j.ok ? "❌ Сервер не отвечает" : j.ev ? `🎉 Сейчас идёт «${escapeHTML(j.ev.text || "без названия")}»: доход ×${j.ev.inc} · удача ×${j.ev.luck} · до ${admDate(j.ev.until)}` : "Сейчас событий нет"; });
+  admLoadPromos();
+}
+function admLoadPromos() {
+  Platform.admin("promoList").then(j => {
+    const el = $("admPromoList"); if (!el) return;
+    if (!j || !j.ok) { el.innerHTML = `<p>❌ ${escapeHTML((j && j.error) || "Не удалось загрузить промокоды")}</p>`; return; }
+    if (!j.list.length) { el.innerHTML = `<p class="asec-hint">Промокодов пока нет.</p>`; return; }
+    el.innerHTML = j.list.map(r => {
+      const lim = r.max_uses > 0 ? `${r.uses}/${r.max_uses}` : `${r.uses}/∞`;
+      const exp = r.expires_at > 0 ? ` · до ${admDate(r.expires_at)}` : "";
+      const st = r.active ? `<span class="apromo-on">активен</span>` : `<span class="apromo-off">выкл</span>`;
+      return `<div class="apromo-row"><div><b>${escapeHTML(r.code)}</b> ${st}<small>${escapeHTML(r.itemName)} · ${lim}${exp}</small></div><div class="apromo-btns"><button class="btn sm alt" data-act="admPromoToggle" data-code="${escapeHTML(r.code)}">${r.active ? "Выкл" : "Вкл"}</button><button class="btn sm red" data-act="admPromoDel" data-code="${escapeHTML(r.code)}">🗑</button></div></div>`;
+    }).join("");
+  });
 }
 function admPlayers(q) {
   admQ = q;
@@ -3575,6 +3662,40 @@ const ACTS = {
     if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = "Точно подарить ВСЕМ? Нажми ещё раз"; return; }
     el.disabled = true; Platform.admin("giftall", { item, days: +v("gaDays"), note: ($("gaNote") || {}).checked ? 1 : 0, text: v("gaText") }).then(j => {
       toast(j && j.ok ? "🎁 " + j.msg : "❌ " + ((j && j.error) || "сервер не отвечает")); el.disabled = false; delete el.dataset.sure; el.textContent = "🎁 Подарить всем"; });
+  },
+  promoRedeem: () => redeemPromoCode(),
+  promoClaimQueue: () => claimPromoQueue(),
+  admPromoCreate: (d, e, el) => {
+    const v = id => (($(id) || {}).value || "").trim();
+    const code = v("prCode").toUpperCase().replace(/\s+/g, "");
+    let item = v("prItem"), val = v("prVal");
+    if (!code) return toast("Укажи код промокода");
+    if (item === "custom") { if (!val) return toast("Укажи код предмета"); item = val; }
+    else if (["coins", "buff", "pts"].includes(item)) {
+      const n = Math.floor(+val); if (!(n >= 1)) return toast("Укажи количество");
+      item += "_" + Math.min(n, item === "coins" ? 1e15 : item === "pts" ? 999 : 720);
+    }
+    el.disabled = true;
+    Platform.admin("promoCreate", { code, item, maxUses: +v("prMax"), hours: +v("prHours"), title: v("prTitle") }).then(j => {
+      el.disabled = false;
+      toast(j && j.ok ? "🎟 " + j.msg : "❌ " + ((j && j.error) || "сервер не отвечает"));
+      if (j && j.ok) { if ($("prCode")) $("prCode").value = ""; admLoadPromos(); }
+    });
+  },
+  admPromoToggle: (d, e, el) => {
+    el.disabled = true;
+    Platform.admin("promoToggle", { code: d.code }).then(j => {
+      toast(j && j.ok ? j.msg : "❌ " + ((j && j.error) || "сервер не отвечает"));
+      if (j && j.ok) admLoadPromos(); else el.disabled = false;
+    });
+  },
+  admPromoDel: (d, e, el) => {
+    if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = "Точно?"; return; }
+    el.disabled = true;
+    Platform.admin("promoDel", { code: d.code }).then(j => {
+      toast(j && j.ok ? j.msg : "❌ " + ((j && j.error) || "сервер не отвечает"));
+      if (j && j.ok) admLoadPromos(); else el.disabled = false;
+    });
   },
   album: d => openAlbum(d.p), albumClaim: d => albumClaim(d.p, +d.s),
   garageOf: d => d.top != null ? openGarageOf({ top: +d.top }, "top") : d.me ? openGarageOf({ uid: myUid }, "friends") : openGarageOf({ uid: +d.uid }, d.back || "friends"),

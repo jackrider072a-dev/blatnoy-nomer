@@ -770,3 +770,12 @@ img.cur { height: 1.05em; width: auto; vertical-align: -0.18em; margin-left: 3px
 /* полоска до выплаты гаража (раз в 30 с) */
 .inc .paybar { display: block; height: 3px; margin-top: 3px; border-radius: 2px; background: rgba(255,255,255,.08); overflow: hidden; }
 .inc .paybar i { display: block; height: 100%; width: 0; background: #7dff8a; transition: width 1s linear; }
+
+/* промокод во вкладке «Ещё» */
+.promorow{display:flex;gap:8px;align-items:center}
+.promorow input{flex:1;min-width:0;background:#0d1322;color:#fff;border:1px solid #2b3556;border-radius:10px;padding:9px 11px;font-size:14px;text-transform:uppercase;user-select:text;-webkit-user-select:text}
+.promorow input::placeholder{text-transform:none;color:#727d9b}
+.promorow .btn{flex:0 0 auto;margin-top:0;width:auto;padding:9px 14px}
+.promoq{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid #232c45}
+.promoq small{color:#ffd23f;font-size:12px}
+.promoq .btn{margin-top:0;width:auto}

@@ -820,5 +820,22 @@ Object.assign(I18N.en, {
   "Уровень {0} из {1}": "Level {0} of {1}", "Сейчас": "Current", "Следующий уровень": "Next level",
   "+{0} монет за 30 сек с текущими номерами": "+{0} coins every 30 sec with your current plates",
   "Максимум": "Max level", "Улучшить · {0} 💰": "Upgrade · {0} 💰", "Разделы апгрейдов": "Upgrade categories",
-  "Бланки": "Blanks", "Такси": "Taxi", "Мастерская": "Workshop", "Запас покупок": "Purchase reserve", "Получено · {0}": "Received · {0}"
+  "Бланки": "Blanks", "Такси": "Taxi", "Мастерская": "Workshop", "Запас покупок": "Purchase reserve", "Получено · {0}": "Received · {0}",
+  "🎟 Промокод": "🎟 Promo code",
+  "Введи промокод из наших соцсетей или к празднику и получи бонус.": "Enter a promo code from our socials or a holiday event to get a bonus.",
+  "Например: BLAT777": "e.g. BLAT777",
+  "Применить": "Redeem",
+  "Ждут места в гараже: {0}": "Waiting for garage space: {0}",
+  "Забрать": "Claim",
+  "Введи промокод": "Enter a promo code",
+  "Неверный формат промокода": "Invalid promo code format",
+  "Ты уже активировал этот промокод": "You already redeemed this promo code",
+  "Промокод не найден или уже не действует": "Promo code not found or expired",
+  "Срок действия промокода истёк": "This promo code has expired",
+  "Лимит активаций промокода исчерпан": "Promo code activation limit reached",
+  "Сервер не отвечает — попробуй чуть позже": "Server is unavailable — please try again later",
+  "🎟 Промокод принят! Освободи место в гараже и нажми «Забрать»": "🎟 Promo code accepted! Free up a garage slot and tap «Claim»",
+  "🎟 Промокод {0}: {1}!": "🎟 Promo code {0}: {1}!",
+  "🎟 Промокод {0}!": "🎟 Promo code {0}!",
+  "Освободи место в гараже, чтобы забрать номер": "Free up a garage slot to claim the plate"
 });
