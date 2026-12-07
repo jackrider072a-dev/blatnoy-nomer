@@ -481,7 +481,8 @@ function markFound(p) {
 function gain(n) { S.coins += n; S.earned += n; S.earnedRun += n; }
 const slots = () => 12 + 2 * up("slots");
 function rentMultiplier() { return 1 + PARK * up("park"); }
-function incMult() { return rentMultiplier() * (1 + 0.1 * S.pts) * (1 + 0.02 * (S.lvl - 1)) * (1 + setBonus() + albumBonus()) * (Date.now() < garageBuffUntil() ? 2 : 1) * (S.paid.x2 ? 2 : 1) * evMult("inc"); }
+let tgSubActive = false, subRecheckAt = 0;
+function incMult() { return 0.9 * (tgSubActive ? 1.1 : 1) * rentMultiplier() * (1 + 0.1 * S.pts) * (1 + 0.02 * (S.lvl - 1)) * (1 + setBonus() + albumBonus()) * (Date.now() < garageBuffUntil() ? 2 : 1) * (S.paid.x2 ? 2 : 1) * evMult("inc"); }
 const incOf = p => p.val / INC_DIV * (INC_K[p.tier] || 1);
 function income() { let s = 0; for (const p of S.plates) s += incOf(p); return s * incMult(); }
 const plateInc = p => incOf(p) * incMult();
@@ -867,6 +868,7 @@ function cinema(cfg) {
 // ===================== ВЕРХНЯЯ ПАНЕЛЬ =====================
 function renderPills() {
   let h = "";
+  if (tgSubActive) h += `<span class="pill ev">✈️ ${L("ТГК +10% к доходу")}</span>`;
   if (evOn()) h += `<span class="pill ev">🎉 ${escapeHTML(EV.text || L("Событие"))}: ${evText()} · ${mmss(EV.until * 1000 - Date.now())}</span>`;
   const buffLeft = garageBuffUntil() - Date.now();
   if (buffLeft > 0) h += `<span class="pill buff">${adBoostOn() ? L("🔥 Доход ×2 · {0}", mmss(buffLeft)) : L("🔥 Ажиотаж ×2 · {0}", mmss(buffLeft))}</span>`;
@@ -2466,8 +2468,14 @@ Platform.init({
   if (Platform.name === "tg") Promise.all([Platform.hello(), progressReady]).then(([j]) => {
     Platform.track(j ? "srv_ok" : "srv_fail"); if (!j) return;
     srvOK = true;
-    if (j.sub) setTimeout(() => subGrant("tg", 0), 2500);
-    else if (j.sub === false && !j.admin) subGate(true);
+    if (j.sub) { tgSubActive = true; renderPills(); renderHeader(); setTimeout(() => subGrant("tg", 0), 2500); }
+    else if (j.sub === false) {
+      tgSubActive = false; renderPills(); renderHeader();
+      if (!j.admin) {
+        if (S.playSec >= 90) subGate(true);
+        else gateNeed = true;
+      }
+    }
     if (j.notify && !S.subs.notif) { S.subs.notif = 1; save(); }   // уже нажимал /start в боте — напоминания и так включены, не спрашиваем
     refs = { n: j.refs || 0, done: j.refsDone || 0, inviter: !!j.inviter, respect: j.respect || 0 }; myUid = j.uid || 0;
     referral = j.referral || null;
@@ -2487,7 +2495,18 @@ Platform.init({
 let srvOK = false;                                     // сервер ответил на hello — без него напоминания не работают, и спрашивать о них незачем
 function sendState() { if (Platform.name === "tg") Platform.state({ full: Math.round(income() * 1800), streak: S.daily.streak, lvl: S.lvl, earned: Math.round(S.earned), garage: garageSnap(), prof: profOut(), profAck: profAck || undefined }); profAck = false; }   // garage — снимок для друзей и рейтинга   // earned — для рейтинга недели   // 1800 = офлайн-доход за час (половина обычного)
 setInterval(sendState, 120000);
-document.addEventListener("visibilitychange", () => { if (document.hidden) sendState(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { sendState(); return; }
+  if (Platform.name !== "tg" || !srvOK || gateOn || Date.now() - subRecheckAt < 300000) return;
+  subRecheckAt = Date.now();
+  Platform.checkSub().then(ok => {
+    if (ok === true) { if (!tgSubActive) { tgSubActive = true; renderPills(); renderHeader(); } }
+    else if (ok === false) {
+      if (tgSubActive) { tgSubActive = false; renderPills(); renderHeader(); }
+      if (!isAdmin) { if (S.playSec >= 90) subGate(true); else gateNeed = true; }
+    }
+  });
+});
 setInterval(() => {                                   // один раз после обучения: «включить напоминания?», затем системный запрос Telegram
   if (!srvOK || S.subs.notif || S.tut !== -1 || S.playSec < 120 || !S.plates.length) return;
   if (!$("modal").classList.contains("hidden") || !$("menu").classList.contains("hidden") || jpState || Talk.cur || rolling || pending || cinemaQueue.length) return;
@@ -2720,20 +2739,34 @@ const SUBS = [
   { k: "vk", url: "https://vk.ru/nomer_blatnoy", ico: "💙", name: "группу ВКонтакте" }
 ];
 const subsLeft = () => Platform.name === "tg" ? SUBS.filter(s => !S.subs[s.k]) : [];
-const subReward = () => Math.max(200, Math.round(income() * 300 / 10) * 10);   // ~5 минут дохода гаража, но не меньше 500
-const subsHTML = cls => subsLeft().map(s => `<button class="btn ${cls} subbtn" data-act="subGo" data-k="${s.k}">${s.ico} ${L("Подпишись на {0}", L(s.name))} <b>+${fmt(subReward())} 💰</b></button>`).join("");
+const subReward = () => Math.max(300, Math.round(income() * 180 / 10) * 10);   // ~3 минуты дохода гаража, но не меньше 300
+const subsHTML = cls => subsLeft().map(s => `<button class="btn ${cls} subbtn" data-act="subGo" data-k="${s.k}">${s.ico} ${L("Подпишись на {0}", L(s.name))} <b>${s.k === "tg" ? `🎁 +${fmt(subReward())} 💰` : `+${fmt(subReward())} 💰`}</b></button>`).join("");
 function renderSubs() {                               // компактная полоска на главном экране (после обучения), пока есть неполученные бонусы
   const left = S.tut === -1 ? subsLeft() : [];
   $("subs").innerHTML = left.length ? `<div class="subbar"><span>🎁 ${L("За подписку")}</span>${left.map(s => `<button class="btn sm green" data-act="subGo" data-k="${s.k}">${s.ico} ${L(s.k === "tg" ? "Канал" : "ВК")} +${fmt(subReward())}</button>`).join("")}</div>` : "";
 }
 function subGrant(k, delay) {
   if (S.subs[k]) return;
+  if (k === "tg") gateNeed = false;
   S.subs[k] = 1; save();
   const v = subReward();
-  setTimeout(() => { gain(v); toast(L("Спасибо за подписку! +{0} 💰", fmt(v))); Snd.sell(); fx.confetti(40); save(); closeModal(); renderSubs(); renderHeader(); if (tab === "more") renderMore(); }, delay);
+  setTimeout(() => {
+    gain(v);
+    if (k === "tg") {
+      tgSubActive = true;
+      const p = makePlate(2); markFound(p); keepPlate(p);
+      toast(L("Спасибо за подписку! Редкий номер {0}, +10% к доходу и +{1} 💰", p.l1 + p.d + p.l23 + " " + p.reg, fmt(v)));
+      fx.confetti(60);
+      renderPills();
+    } else {
+      toast(L("Спасибо за подписку! +{0} 💰", fmt(v)));
+      fx.confetti(40);
+    }
+    Snd.sell(); save(); closeModal(); renderSubs(); renderHeader(); if (tab === "more") renderMore();
+  }, delay);
 }
-// ----- замок «подпишись на канал» (только Telegram): поверх всей игры, пока сервер не увидит подписку
-let gateOn = false, gateBusy = false;
+// ----- замок «подпишись на канал» (только Telegram): поверх всей игры после 1.5–2 минут, пока сервер не увидит подписку
+let gateOn = false, gateBusy = false, gateNeed = false;
 function subGate(on) {
   let el = $("subgate");
   if (!on) { gateOn = false; if (el) el.remove(); return; }
@@ -2741,18 +2774,30 @@ function subGate(on) {
   gateOn = true; Platform.track("gate_show");
   if (!el) { el = document.createElement("div"); el.id = "subgate"; document.body.appendChild(el); }
   el.innerHTML = `<div class="sgbox"><div class="sgico">✈️</div><h2>${L("Подпишись на канал")}</h2>
-    <p>${L("Чтобы играть, подпишись на наш Telegram-канал. Там новости, обновления и промокоды.")}</p>
+    <p>${L("Чтобы играть дальше, подпишись на наш Telegram-канал — там новости, обновления и промокоды.")}</p>
     <button class="btn green" data-act="gateGo">✈️ ${L("Подписаться")}</button>
     <button class="btn alt" data-act="gateCheck">✅ ${L("Я подписался")}</button>
-    <div class="sgnote" id="sgNote">${L("После подписки вернись сюда — игра откроется сама")} · <b>+${fmt(subReward())} 💰</b></div></div>`;
+    <div class="sgnote" id="sgNote">${L("Награда сразу после подписки:")} <b>${L("Редкий номер")}</b>, <b>+10% ${L("к доходу")}</b> ${L("и")} <b>+${fmt(subReward())} 💰</b></div></div>`;
 }
+setInterval(() => {
+  if (!gateNeed || gateOn || S.subs.tg || S.playSec < 90) return;
+  if (S.tut !== -1 && S.playSec < 120) return;
+  if (jpState || Talk.cur || rolling || pending || cinemaQueue.length) return;
+  gateNeed = false;
+  subGate(true);
+}, 2000);
 function gateCheck(manual) {
   if (!gateOn || gateBusy) return;
   gateBusy = true; if (manual) { const nt = $("sgNote"); if (nt) nt.textContent = L("Проверяю…"); }
   Platform.checkSub().then(ok => {
     gateBusy = false; if (!gateOn) return;
-    if (ok !== false) { Platform.track(ok ? "gate_ok" : "gate_nocheck"); subGate(false); subGrant("tg", 300); return; }   // null — проверить нельзя: не держим
-    if (manual) { const nt = $("sgNote"); if (nt) nt.textContent = L("Подписка пока не видна — подпишись и нажми ещё раз"); }
+    if (ok === true) { Platform.track("gate_ok"); subGate(false); subGrant("tg", 300); return; }
+    if (manual) {
+      const nt = $("sgNote");
+      if (nt) nt.textContent = ok === false
+        ? L("Подписка пока не видна — подпишись и нажми ещё раз")
+        : L("Не удалось проверить подписку — открой игру в Telegram и нажми ещё раз");
+    }
   });
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && gateOn) setTimeout(() => gateCheck(false), 1200); });   // вернулся из канала — проверяем сам
@@ -2764,17 +2809,17 @@ function subGo(k) {
   if (k === "tg") { subWait = Date.now(); closeModal(); return; }   // подписку на канал проверяет сервер (subPoll)
   subGrant(k, 2500);                                  // группу ВК проверить нельзя — бонус приходит, когда игрок возвращается
 }
-setInterval(function subPoll() {                      // ждём подписку на канал до 2 минут после нажатия; сервер недоступен — верим на слово
+setInterval(function subPoll() {                      // ждём подписку на канал до 2 минут после нажатия; бонус только после подтверждения ботом
   if (!subWait || subBusy || document.hidden || S.subs.tg || Date.now() - subWait < 3000) return;
   subBusy = true;
   Platform.checkSub().then(ok => {
     subBusy = false; if (!subWait) return;
-    if (ok !== false) { subWait = 0; Platform.track(ok ? "sub_tg_ok" : "sub_tg_nocheck"); subGrant("tg", 0); }
+    if (ok === true) { subWait = 0; Platform.track("sub_tg_ok"); subGrant("tg", 0); }
     else if (Date.now() - subWait > 120000) { subWait = 0; toast(L("Подписка на канал не найдена — подпишись и нажми кнопку ещё раз")); }
   });
 }, 3000);
 setInterval(() => {                                   // время от времени зовём подписаться: после обучения, раз в 4 минуты игры, не больше 6 раз
-  if (!subsLeft().length || S.tut !== -1 || S.subs.n >= 6 || S.playSec - S.subs.at < 240) return;
+  if (gateNeed || gateOn || !subsLeft().length || S.tut !== -1 || S.subs.n >= 6 || S.playSec - S.subs.at < 240) return;
   if (!$("modal").classList.contains("hidden") || !$("menu").classList.contains("hidden") || jpState || Talk.cur || rolling || pending || cinemaQueue.length) return;
   S.subs.at = S.playSec; S.subs.n++; save(); Platform.track("sub_popup");
   openModal(`<h2>${L("🎁 Бонус за подписку")}</h2><p>${L("Подпишись на наши паблики — там новые номера, конкурсы и секреты игры. За каждую подписку:")} <b style="color:var(--gold)">+${fmt(subReward())} 💰</b></p>
