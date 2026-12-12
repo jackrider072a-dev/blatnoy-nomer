@@ -95,8 +95,8 @@ function syncPack() {
 }
 syncPack();
 const _drawPlate = drawPlate;
-drawPlate = function (packId, minTier) {
-  const r = _drawPlate(packId, minTier);
+drawPlate = function (packId, minTier, country) {
+  const r = _drawPlate(packId, minTier, country);
   if (packId === "ny" && r && !r.sk) r.ny = 1;             // новогодний вид; замок не ставим — его можно продать, слить и повесить на тачку
   const k = M_PACK[packId] || 0, n = Math.floor(k) + (Math.random() < k % 1 ? 1 : 0);
   if (n) dropM(n);
@@ -201,6 +201,7 @@ function calOpen(i) {
   const c = CAL[i], blank = !!c.b;
   if (blank && rolling) return toast(L("Дождись, пока допечатается номер"));
   if (c.car && window.DC_NY && DC_NY.busy()) return toast(L("Дождись, пока откроется контейнер"));
+  if (c.car && window.DC_NY && DC_NY.full()) return DC_NY.showFull();
   s.cal++; Platform.track("ny_gift_" + s.cal);
   bells(); fx.confetti(60, ["#ff3d71", "#7dff8a", "#ffd23f", "#fff", "#4fc3f7"]);
   c.go(); save(); renderBar(); updateMoreDot();
@@ -229,6 +230,7 @@ function nyBuy(key) {
   if (s.m < it.c) return toast(L("Нужно {0} 🍊", it.c));
   if ((key === "prem" || key === "elite" || key === "nycase") && rolling) return toast(L("Дождись, пока допечатается номер"));
   if (key === "nybox" && (!window.DC_NY || DC_NY.busy())) return toast(L("Дождись, пока откроется контейнер"));
+  if (key === "nybox" && DC_NY.full()) return DC_NY.showFull();
   s.m -= it.c; Platform.track("ny_shop_" + key);
   if (key === "cash") cashGift(20);
   else if (key === "buff") buffGift(15);
@@ -262,6 +264,10 @@ const paidList = () => nyOn() && Platform.canPay ? NY_PAID.filter(it => sells(it
 const buyItem = shopBuy;
 shopBuy = function (item) {
   if (!nyOn() && NY_PAID.some(it => it.k === item)) return toast(L("Новогоднее событие закончилось."));
+  if (window.DC_NY && [STAR_BOX_ITEM, "box_ny", "ny_sani"].includes(item)) {
+    if (DC_NY.busy()) return toast(L("Дождись, пока откроется контейнер"));
+    if (DC_NY.full()) return DC_NY.showFull();
+  }
   buyItem(item);
 };
 function goldCalendarOfferPrice(s) {
@@ -303,7 +309,7 @@ shopGrant = function (item, why) {
       const held = heldKeys(), p = Object.assign({ id: S.nid++, tier: 4, ny: 1, lock: true, got: Date.now(), pack: "nygift" }, SANI_PLATE);
       if (!held.has(plateKey(p))) { p.val = nice(TIERS[4].val * 3); markFound(p); S.tc[4]++; keepPlate(p); }
     }
-    closeModal(); DC_NY.open(item === "box_ny" ? "paid" : "sani");
+    closeModal(); DC_NY.open(item === "box_ny" ? "paid" : "sani",true);
   }
   else return _shopGrant(item, why);
   if (!why) S.paid.buys = (S.paid.buys || 0) + 1;

@@ -70,6 +70,7 @@ const GarageMarket = (() => {
       }
     }
     if (rewards.length !== product.rewards.length) return false;
+    const paidCars = [];
     for (const reward of rewards) {
       if (reward.kind === 'cash') gain(reward.amount);
       if (reward.kind === 'boost') S.buffUntil = Math.max(Date.now(),S.buffUntil) + reward.hours * 3600000;
@@ -78,8 +79,9 @@ const GarageMarket = (() => {
         if (S.prof && (!S.prof.frame || S.prof.frame === 'base')) S.prof.frame = 'cortege';
       }
       if (reward.kind === 'car') {
-        if (DC_NY.full()) inventory.cars.push(reward.id);
-        else DC_ADMIN.give(reward.id,true);
+        const car = DC_STORE.receiveReceiptCar(reward.id);
+        paidCars.push(car);
+        if (!car) inventory.cars.push(reward.id);
       }
       if (reward.kind === 'plate') {
         const plate = reward.plate;
@@ -97,7 +99,7 @@ const GarageMarket = (() => {
     Platform.track(referral ? 'ref_garage_reward' : 'paid_garage_store');
     toast(L('Получено · {0}',product.title));
     renderPills();
-    if (!referral) showReceipt(receipt.item,rewards);
+    if (!referral) showReceipt(receipt.item,product.title,rewards,paidCars);
     return true;
   }
 
@@ -122,6 +124,7 @@ const GarageMarket = (() => {
     const peerOrigin = fromFile ? 'null' : location.origin;
     let sent = '';
     let lastCheckout = null;
+    let paidAnimation = null;
     let checkoutPending = false;
     let frameReady = false;
     let requestedCase = '';
@@ -220,14 +223,17 @@ const GarageMarket = (() => {
     function send(type,data = {}) {
       screen.contentWindow?.postMessage({channel:'blatnoy-live-shop',type,...data},origin);
     }
-    showReceipt = (sku,rewards) => {
+    showReceipt = (sku,title,rewards,paidCars) => {
       if (tab !== 'shop') return;
       if (sku === 'garage_club_convoy') { send('award',{product:'pack:convoy_club',rewards}); return; }
       if (sku === 'garage_club_convoy_3d') { send('award',{product:'pack:convoy_club_3d',rewards}); return; }
       const bundle = bundleKeys.find(key => sku === 'garage_pack_' + key || sku.startsWith('garage_pack_' + key + '_'));
       const legacyDream = sku === 'garage_pack_dream' || sku === 'garage_pack_dream_car';
       const product = legacyDream ? featuredPackKey : bundle ? 'pack:' + bundle : sku.startsWith('garage_plate_') ? 'case:platepick' : 'case:' + sku.slice('garage_case_'.length);
-      send('award',{product,rewards});
+      const presentation = sku.startsWith('garage_case_') && paidCars.length === rewards.length
+        ? DC_STORE.stageReceiptCase(title,paidCars,product) : undefined;
+      if (presentation) paidAnimation = presentation;
+      send('award',{product,rewards,presentation});
     };
 
     function sync() {
@@ -238,7 +244,7 @@ const GarageMarket = (() => {
       }
       const star = DC_STORE.star();
       const payload = { coins:Math.floor(S.coins), star, covers, other:Platform.canPay, lang:I18N.lang, platform:Platform.name,
-        adAt:DC_STORE.adAt(), starLocked:DC_STORE.starLocked(),
+        adAt:DC_STORE.adAt(), starLocked:DC_STORE.starLocked(), carSlots:DC_STORE.slots(),
         offers:Object.fromEntries(coinKeys.map(key => [key,DC_STORE.coins(key)])),
         cars:DC_ADMIN.list().map(([id,name]) => [id,name]),
         paid:paidOffers(), plates:[...storeInventory().ownedPlates,...heldKeys()] };
@@ -279,9 +285,9 @@ const GarageMarket = (() => {
       send('focus-case',{ key:requestedCase });
       requestedCase = '';
     }
-    const allowedDirect = new Set(['gov97','sevens','platepick','pack:convoy_club','pack:convoy_club_3d']);
+    const allowedDirect = new Set(['star','gov97','sevens','platepick','pack:convoy_club','pack:convoy_club_3d']);
     ACTS.dcCase = ({v}) => {
-      if (!coinKeys.includes(v) && !allowedDirect.has(v)) return;
+      if (!coinKeys.includes(v) && !allowedDirect.has(v) && !(v?.startsWith('case:') && paidOffers()[v])) return;
       requestedCase = v;
       openTab('shop');
       main.scrollTop = 0;
@@ -292,6 +298,15 @@ const GarageMarket = (() => {
       const request = event.data;
       if (event.source !== screen.contentWindow || event.origin !== peerOrigin || request?.channel !== 'blatnoy-live-shop') return;
       if (request.type === 'ready') { frameReady = true; sent = ''; sync(); openRequestedCase(); return; }
+      if (request.type === 'case-animation-done' && lastCheckout?.results && request.token === lastCheckout.token) {
+        DC_STORE.finishBatch(lastCheckout.presentation);
+        return;
+      }
+      if (request.type === 'paid-car-animation-done' && paidAnimation !== null && request.presentation === paidAnimation) {
+        paidAnimation = null;
+        DC_STORE.finishBatch(request.presentation);
+        return;
+      }
       if (tab !== 'shop') return;
       if (request.type === 'other') { originalShop(); return; }
       if (request.type === 'go' && ['cars','garage','buy'].includes(request.tab)) {
@@ -311,11 +326,12 @@ const GarageMarket = (() => {
       if (request.variant === 'ad') {
         if (request.key !== 'common') { finish({error:'unavailable'}); return; }
         checkoutPending = true;
-        try { finish(await DC_STORE.takeAd()); }
+        try { const result = await DC_STORE.takeAd(); finish(result); if (result.error === "full") DC_STORE.showFull(); }
         finally { checkoutPending = false; renderHeader(); }
         return;
       }
       if (request.key === 'star' && DC_STORE.star()) {
+        if (!DC_STORE.slots()) { finish({error:'full'}); DC_STORE.showFull(); return; }
         finish({native:true});
         shopBuy(STAR_BOX_ITEM);
         return;
@@ -338,7 +354,10 @@ const GarageMarket = (() => {
         finish({error:'unavailable'});
         return;
       }
-      finish(DC_STORE.take(request.key,request.quote));
+      const count = request.count ?? 1;
+      const result = DC_STORE.take(request.key,request.quote,count);
+      finish(result);
+      if (result.error === 'full') DC_STORE.showFull(count);
       const active = $('tab-shop');
       if (active?.classList.contains('on')) renderHeader();
     });

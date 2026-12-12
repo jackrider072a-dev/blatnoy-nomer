@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101115">
 <title>Блатной номер — магазин гаража</title>
-<link rel="stylesheet" href="scrollbars.css?v=202612071443">
+<link rel="stylesheet" href="scrollbars.css?v=202612122005">
 
 <script>
 if (window.parent !== window && new URLSearchParams(location.search).has('embedded')) document.documentElement.classList.add('in-game');
@@ -230,6 +230,24 @@ dialog.club-modal .dialog-head { --a: #ffd23f; --glow: #b87b14; }
 .roll-tile b { font-size:10px; text-align:center; line-height:1.05; padding:0 3px; }
 .roll-tile .rarity-tag { padding:1px 4px; font-size:10px; }
 .roll-tile .plate { font-size: 12px; }
+.case-batch {
+  --gap: 6px;
+  --case-height: clamp(42px,calc((86dvh - 142px) / var(--rows)),94px);
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: var(--gap);
+  padding-inline: 8px;
+}
+.case-batch > :last-child:nth-child(odd) { grid-column: 1 / -1; width: calc((100% - var(--gap)) / 2); justify-self: center; }
+.case-batch .stage { min-height: 0; height: var(--case-height); overflow: hidden; border: 1px solid #787e9352; border-radius: 8px; background: #10121891; }
+.case-batch .case-icon { width: min(74%,calc(var(--case-height) * 1.5)); }
+.case-batch .roulette { height: 100%; }
+.case-batch .roulette::before,.case-batch .roulette::after { left: calc(50% - 5px); width: 10px; height: 6px; }
+.case-batch .roll-tile { flex-basis: clamp(62px,22vw,98px); width: clamp(62px,22vw,98px); height: calc(100% - 8px); grid-template-rows: minmax(0,1fr) auto auto; padding: 2px; }
+.case-batch .roll-tile img { width: 100%; height: 100%; min-height: 0; }
+.case-batch .roll-tile b { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 9px; }
+.case-batch .roll-tile .rarity-tag { font-size: 8px; }
+.trial:has(.case-batch) { overflow-y: auto; }
 .result { display: grid; gap: 5px; place-items: center; max-width: 100%; padding: 7px 18px; }
 .result .auto { width:min(430px,78vw); height:130px; object-fit:contain; filter:drop-shadow(0 5px 17px color-mix(in srgb,var(--rarity) 55%,transparent)) drop-shadow(0 11px 9px #000b); }
 .result .rarity-tag { font-size:13px; padding:5px 11px; box-shadow:0 0 20px color-mix(in srgb,var(--rarity) 49%,transparent); }
@@ -330,6 +348,7 @@ dialog.club-modal .dialog-head { --a: #ffd23f; --glow: #b87b14; }
   .contents li { gap:6px; }
   .contents .choose-plate { min-width:59px; }
 }
+.car-batch-select{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}.car-batch-select button{padding:9px;border:1px solid #4e5775;background:#222a41;color:#fff;border-radius:8px;font:inherit;cursor:pointer}.car-batch-select button[aria-pressed=true]{background:#4576e6;border-color:#9bb9ff;font-weight:bold}.garage-short{color:#ffa9a9!important}
 </style>
 </head>
 <body>
@@ -570,6 +589,8 @@ const liveEnglish = {
   'Найти кейс или машину':'Find a case or a car', 'В этом разделе ничего не найдено.':'No matching items.',
   'В гараже нет места для машины.':'There is no room for a car in your garage.', 'Не хватает монет.':'Not enough coins.',
   'Цена изменилась. Проверь карточку ещё раз.':'The price changed. Review the offer again.',
+  'Количество кейсов':'Number of crates',
+  'Свободно мест: {0} · Нужно: {1}':'Free spaces: {0} · Needed: {1}',
   'Дождись окончания открытия.':'Wait for the current opening to finish.', 'Этот товар сейчас недоступен.':'This item is currently unavailable.'
 };
 const shopText = (label,value) => (liveLang === 'en' ? liveEnglish[label] || label : label).replace('{0}',value ?? '');
@@ -951,6 +972,8 @@ function openDetail(item, anchor) {
   dialog.classList.remove('trial','club-modal');
   if (isClub) dialog.classList.add('club-modal');
   const liveBlocked = liveShop && !item.liveAvailable && !isClub;
+  const batch = liveShop && item.liveAvailable && item.coinCase && item.cost > 0;
+  const quantity = batch ? `<div class="car-batch-select" role="group" aria-label="${shopText('Количество кейсов')}">${[1,2,5,10].map(n => `<button type="button" data-car-count="${n}" aria-pressed="${n === 1}">×${n}</button>`).join('')}</div><p class="hint" data-car-space></p>` : '';
   const clubProfilePreview = isClub ? `<div class="club-prof-wrap">
     <div class="club-prof-cap">Так твой профиль будет выглядеть у друзей и в топе:</div>
     <div class="club-pcard">
@@ -964,8 +987,9 @@ function openDetail(item, anchor) {
   </div>` : '';
   dialog.innerHTML = `<div class="dialog-head" style="${styleFor(item)}"><button type="button" class="icon-button close" data-close aria-label="Закрыть">×</button>${artwork(item)}</div>
     <div class="details" style="${styleFor(item)}"><span class="eyebrow">${shopText(isClub ? 'Закрытый клуб' : badge(item))}</span><h2 id="dialogTitle">${shopText(item.name)}</h2>${terms}${caption ? `<p>${caption}</p>` : ''}${note ? `<p class="hint">${note}</p>` : ''}${clubProfilePreview}${contents}</div>
-    <div class="dialog-actions">${item.pickOnly || offer?.parts.length === 0 ? '' : `<button type="button" class="buy" data-open="${productKey(item)}" data-cost="${cost}" ${reducedPrice ? 'data-personal-quote' : ''} ${liveBlocked ? 'disabled' : ''}>${action}</button>`}${alternative}<p>${liveShop ? priceText(state.balance.coins,'coins') : 'Демо-баланс · ' + priceText(state.balance[item.unit],item.unit)}</p></div>`;
+    <div class="dialog-actions">${quantity}${item.pickOnly || offer?.parts.length === 0 ? '' : `<button type="button" class="buy" data-open="${productKey(item)}" data-cost="${cost}" ${reducedPrice ? 'data-personal-quote' : ''} ${liveBlocked ? 'disabled' : ''}>${action}</button>`}${alternative}<p>${liveShop ? priceText(state.balance.coins,'coins') : 'Демо-баланс · ' + priceText(state.balance[item.unit],item.unit)}</p></div>`;
   if (!dialog.open) dialog.showModal();
+  if (batch) updateCarCount(1);
   clearInterval(adClock);
   if (showAd) { updateAdButton(); adClock = setInterval(updateAdButton,1000); }
   dialog.scrollTop = 0;
@@ -1028,23 +1052,30 @@ function playMotion(el, frames, options) {
   operation.animations.add(animation);
   return animation.finished.catch(() => {}).finally(() => operation?.animations.delete(animation));
 }
-async function intro(item, choice) {
+function caseStages(stages) {
+  return stages.length === 1 ? stages[0] : `<div class="case-batch" style="--rows:${Math.ceil(stages.length / 2)}">${stages.join('')}</div>`;
+}
+async function intro(item, choice, count = 1) {
   const lifting = item.design === 'suv' ? '<i class="cradle" aria-hidden="true"></i>' : '';
   const gates = ['salon','key4','elite'].includes(item.design) ? '<i class="case-gate left" aria-hidden="true"></i><i class="case-gate right" aria-hidden="true"></i>' : '';
   const printing = ['print','platepick'].includes(item.design) ? `<span class="press-paper" aria-hidden="true">${visualPlate(choice || item.coverPlate)}</span>` : '';
-  sceneFrame(item, `<div class="stage"><div class="effect" aria-hidden="true"></div>${lifting}${printing}${gates}${crate(item)}<i class="case-spark" aria-hidden="true"></i></div>`, `<p>${item.animation || 'Набор распаковывается'}</p>`);
+  const stage = `<div class="stage"><div class="effect" aria-hidden="true"></div>${lifting}${printing}${gates}${crate(item)}<i class="case-spark" aria-hidden="true"></i></div>`;
+  sceneFrame(item, caseStages(Array(count).fill(stage)), `<p>${item.animation || 'Набор распаковывается'}</p>`);
   dialog.querySelector('[data-skip]').focus();
   const [duration, path, light] = M[item.id === 'gift' ? item.id : item.design];
-  const panels = [...dialog.querySelectorAll('.case-gate')];
-  const container = dialog.querySelector('.stage .case-icon');
-  await Promise.all([
-    playMotion(container,path.map(transform => ({ transform })),{ duration,easing:'cubic-bezier(.2,.76,.27,1)',fill:'both' }),
-    playMotion(dialog.querySelector('.effect'),[{ opacity:0,transform:light[0] },{ opacity:.65,offset:.62 },{ opacity:.2,transform:light[1] }],{ duration,easing:'ease-out',fill:'both' }),
-    playMotion(container.querySelector('img'),[{ filter:'brightness(1)' },{ filter:'brightness(1.45) saturate(1.15)',offset:.56 },{ filter:'brightness(1)' }],{ duration:duration * .33,delay:duration * .62 }),
-    playMotion(dialog.querySelector('.case-spark'),[{ opacity:0,transform:'scale(.25,.45)' },{ opacity:.68,offset:.46 },{ opacity:0,transform:'scale(1.45,1.12)' }],{ duration:duration * .36,delay:duration * .64 }),
-    ...panels.map((panel,index) => playMotion(panel,[{ opacity:.25,transform:'translateX(0)' },{ opacity:.65,transform:`translateX(${index ? 74 : -74}%)` }],{ duration:duration * .42,delay:duration * .52,fill:'both' })),
-    playMotion(dialog.querySelector('.press-paper'),[{ opacity:0,transform:'translateY(0)' },{ opacity:1,transform:'translateY(36px)' }],{ duration:duration * .37,delay:duration * .57,fill:'both' })
-  ]);
+  const stages = [...dialog.querySelectorAll('.stage')];
+  await Promise.all(stages.flatMap(stage => {
+    const panels = [...stage.querySelectorAll('.case-gate')];
+    const container = stage.querySelector('.case-icon');
+    return [
+      playMotion(container,path.map(transform => ({ transform })),{ duration,easing:'cubic-bezier(.2,.76,.27,1)',fill:'both' }),
+      playMotion(stage.querySelector('.effect'),[{ opacity:0,transform:light[0] },{ opacity:.65,offset:.62 },{ opacity:.2,transform:light[1] }],{ duration,easing:'ease-out',fill:'both' }),
+      playMotion(container.querySelector('img'),[{ filter:'brightness(1)' },{ filter:'brightness(1.45) saturate(1.15)',offset:.56 },{ filter:'brightness(1)' }],{ duration:duration * .33,delay:duration * .62 }),
+      playMotion(stage.querySelector('.case-spark'),[{ opacity:0,transform:'scale(.25,.45)' },{ opacity:.68,offset:.46 },{ opacity:0,transform:'scale(1.45,1.12)' }],{ duration:duration * .36,delay:duration * .64 }),
+      ...panels.map((panel,index) => playMotion(panel,[{ opacity:.25,transform:'translateX(0)' },{ opacity:.65,transform:`translateX(${index ? 74 : -74}%)` }],{ duration:duration * .42,delay:duration * .52,fill:'both' })),
+      playMotion(stage.querySelector('.press-paper'),[{ opacity:0,transform:'translateY(0)' },{ opacity:1,transform:'translateY(36px)' }],{ duration:duration * .37,delay:duration * .57,fill:'both' })
+    ];
+  }));
 }
 function visualReward(result, tiny = false) {
   if (result.kind === 'car') return artCar(result.id,tiny ? '' : 'auto');
@@ -1064,23 +1095,39 @@ function bestNearMiss(pool, winner) {
     return Number(entry.cost ?? 0) > Number(best.cost ?? 0) ? entry : best;
   });
 }
-async function roll(item,winner) {
+async function roll(item,winners) {
   const winIndex = 19;
-  const records = Array.from({ length:23 }, (_, i) => i === winIndex ? winner : pick(item.pool));
-  // «Почти выигрыш» срабатывает через раз (и со случайной стороны), чтобы не воспринимался как шаблон.
-  rollTurn++;
-  if (rollTurn % 2 === 1 && Math.random() < 0.85) {
-    const chase = bestNearMiss(item.pool, winner);
-    if (chase) records[winIndex + (Math.random() < 0.5 ? 1 : -1)] = chase;
-  }
-  sceneFrame(item, `<div class="stage"><div class="roulette"><div class="strip" aria-hidden="true">${records.map(r => `<div class="roll-tile" style="${rankMark(r.tier)}">${visualReward(r,true)}<b>${r.name}</b>${rarityTag(r.tier,rankFor(r))}</div>`).join('')}</div></div></div>`, '<p>Определяется результат</p>');
+  const duration = 2680, settleAt = .86;
+  const stages = winners.map(winner => {
+    const records = Array.from({ length:23 }, (_, i) => i === winIndex ? winner : pick(item.pool));
+    // «Почти выигрыш» срабатывает через раз и со случайной стороны.
+    if (++rollTurn % 2 === 1 && Math.random() < 0.85) {
+      const chase = bestNearMiss(item.pool, winner);
+      if (chase) records[winIndex + (Math.random() < 0.5 ? 1 : -1)] = chase;
+    }
+    return `<div class="stage"><div class="roulette"><div class="strip" aria-hidden="true">${records.map(r => `<div class="roll-tile" style="${rankMark(r.tier)}">${visualReward(r,true)}<b>${r.name}</b>${rarityTag(r.tier,rankFor(r))}</div>`).join('')}</div></div></div>`;
+  });
+  sceneFrame(item, caseStages(stages), '<p>Определяется результат</p>');
   dialog.querySelector('[data-skip]').focus();
-  const strip = dialog.querySelector('.strip');
-  const viewport = dialog.querySelector('.roulette');
-  const tile = strip.children[winIndex];
-  const offset = viewport.clientWidth / 2 - tile.offsetLeft - tile.offsetWidth / 2;
-  const stop = `translateX(${offset}px)`;
-  await playMotion(strip,[{ transform:'translateX(0)',easing:'cubic-bezier(.08,.69,.12,1)' },{ transform:stop,offset:.86 },{ transform:stop }],{ duration:2680,fill:'both' });
+  const reels = [...dialog.querySelectorAll('.roulette')].map(viewport => {
+    const strip = viewport.querySelector('.strip');
+    const tile = strip.children[winIndex];
+    const offset = viewport.clientWidth / 2 - tile.offsetLeft - tile.offsetWidth / 2;
+    return { strip, tile, stop:`translateX(${offset}px)` };
+  });
+  const motion = reels.map(({strip,stop}) => playMotion(strip,[
+    { transform:'translateX(0)',easing:'cubic-bezier(.08,.69,.12,1)' },
+    { transform:stop,offset:settleAt },
+    { transform:stop }
+  ],{ duration,fill:'both' }));
+  if (winners.length > 1) {
+    motion.push(...reels.map(({tile}) => playMotion(tile,[
+      { borderColor:'var(--rarity)' },
+      { borderColor:'#eaf4ff',boxShadow:'0 0 15px var(--rarity),inset 0 0 12px var(--rarity)',offset:.28 },
+      { borderColor:'var(--rarity)',boxShadow:'0 0 10px var(--rarity)' }
+    ],{ delay:duration * settleAt,duration:duration * (1 - settleAt),easing:'ease-out',fill:'forwards' })));
+  }
+  await Promise.all(motion);
 }
 function reveal(item,rewards) {
   const winner = rewards[0];
@@ -1100,7 +1147,23 @@ function reveal(item,rewards) {
   });
   dialog.querySelector('[data-close]').focus();
 }
-async function openOffer(item, choiceId, quotedCost, variant) {
+let liveCarSlots = 0;
+function updateCarCount(count) {
+  const action = dialog.querySelector('.dialog-actions [data-open]:not([data-variant])');
+  const hint = dialog.querySelector('[data-car-space]');
+  if (!hint || !action) return;
+  const item = catalog.get(action.dataset.open);
+  if (!item?.coinCase) return;
+  for (const button of dialog.querySelectorAll('[data-car-count]')) {
+    button.setAttribute('aria-pressed',String(Number(button.dataset.carCount) === count));
+  }
+  action.dataset.count = count;
+  action.dataset.cost = item.cost * count;
+  action.textContent = shopText('Открыть за {0}',priceText(item.cost * count,'coins'));
+  hint.textContent = shopText('Свободно мест: {0} · Нужно: {1}',liveCarSlots).replace('{1}',count);
+  hint.classList.toggle('garage-short',count > liveCarSlots);
+}
+async function openOffer(item, choiceId, quotedCost, variant, count) {
   if (operation?.busy) return;
   if (liveShop) {
     const isClubItem = item?.id === 'convoy_club' || item?.id === 'convoy_club_3d';
@@ -1109,7 +1172,7 @@ async function openOffer(item, choiceId, quotedCost, variant) {
     liveQuote = { item, token };
     dialog.querySelectorAll('[data-open]').forEach(button => button.disabled = true);
     const sku = isClubItem ? (item.id === 'convoy_club' ? 'garage_club_convoy' : 'garage_club_convoy_3d') : (choiceId ? item.liveChoices?.[choiceId]?.sku : variant === 'car' ? item.liveCar?.sku : item.liveSku);
-    sendToGame('checkout',{ key:item.id,product:productKey(item),choice:choiceId,variant,sku,quote:Number(quotedCost),token });
+    sendToGame('checkout',{ key:item.id,product:productKey(item),choice:choiceId,variant,sku,quote:Number(quotedCost),count:count ? Number(count) : 1,token });
     return;
   }
   const choice = item.pickOnly ? item.pool.find(plate => plate.id === choiceId) : undefined;
@@ -1136,7 +1199,7 @@ async function openOffer(item, choiceId, quotedCost, variant) {
   operation = { busy:true,skip:false,animations:new Set() };
   paintWallet();
   await intro(item,choice);
-  if (item.type === 'case' && !item.pickOnly && !operation.skip && !reduced.matches) await roll(item,rewards[0]);
+  if (item.type === 'case' && !item.pickOnly && !operation.skip && !reduced.matches) await roll(item,[rewards[0]]);
   for (const reward of rewards) if (reward.kind === 'plate') state.receivedPlates.add(reward.id);
   if (item.unit === paidUnit && !personal.boughtCar && rewards.some(reward => reward.kind === 'car')) {
     personal.boughtCar = true;
@@ -1169,7 +1232,8 @@ document.addEventListener('click',event => {
     animateCatalog();
     $('filters').querySelector(`[data-group="${state.selected[state.tab]}"]`).focus();
   } else if (button.dataset.product) openDetail(catalog.get(button.dataset.product),button);
-  else if (button.dataset.open) void openOffer(catalog.get(button.dataset.open),button.dataset.plateChoice,button.dataset.cost,button.dataset.variant);
+  else if (button.dataset.carCount && !liveQuote) updateCarCount(Number(button.dataset.carCount));
+  else if (button.dataset.open) void openOffer(catalog.get(button.dataset.open),button.dataset.plateChoice,button.dataset.cost,button.dataset.variant,button.dataset.count);
   else if (button.hasAttribute('data-skip')) skip();
   else if (button.dataset.gameTab && inGame && !operation?.busy) { if (dialog.open) dialog.close(); sendToGame('go', { tab:button.dataset.gameTab }); }
   else if (button.hasAttribute('data-close') && !operation?.busy) dialog.close();
@@ -1212,6 +1276,8 @@ if (liveShop) {
       livePlatform = update.platform;
       adAt = Number.isFinite(update.adAt) ? update.adAt : null;
       starLocked = update.starLocked === true;
+      liveCarSlots = Number.isInteger(update.carSlots) ? update.carSlots : 0;
+      if (dialog.open && !liveQuote) { const selected = dialog.querySelector("[data-car-count][aria-pressed=true]"); if (selected) updateCarCount(+selected.dataset.carCount); }
       document.documentElement.lang = liveLang;
       document.querySelector('[data-tab="cases"]').textContent = shopText('Кейсы');
       $('live-other').textContent = shopText('Другие товары');
@@ -1240,6 +1306,7 @@ if (liveShop) {
         item.liveAvailable = wasCoinCase || Boolean(payment) || (item.id === 'star' && Boolean(update.star)) || Boolean(item.liveChoices && Object.keys(item.liveChoices).length);
         item.priceLabel = item.id === 'star' ? update.star : payment?.label;
         item.liveSku = payment?.sku;
+        item.coinCase = wasCoinCase;
         if (wasCoinCase) item.cost = cost;
         if (update.covers[item.id]) item.cover = update.covers[item.id];
         const weights = coinWeights.get(item.id) || (item.id === 'star' ? [0,0,0,0,85,15] : null);
@@ -1259,6 +1326,21 @@ if (liveShop) {
     }
     if (update.type === 'award' && !operation?.busy) {
       const item = catalog.get(update.product);
+      if (Number.isInteger(update.presentation)) {
+        try {
+          const winners = update.rewards.map(reward => cars.get(reward.id));
+          if (!item || winners.some(winner => !winner)) return;
+          operation = { busy:true,skip:false,animations:new Set() };
+          if (!dialog.open) dialog.showModal();
+          await intro(item,undefined,winners.length);
+          if (!operation.skip && !reduced.matches && item.pool.length) await roll(item,winners);
+        } finally {
+          if (operation) operation.busy = false;
+          if (dialog.open) dialog.close();
+          sendToGame('paid-car-animation-done',{presentation:update.presentation});
+        }
+        return;
+      }
       const rewards = update.rewards.map(reward => {
         if (reward.kind === 'car') return cars.get(reward.id);
         if (reward.kind === 'plate') {
@@ -1273,7 +1355,7 @@ if (liveShop) {
       operation = { busy:true,skip:false,animations:new Set() };
       if (!dialog.open) dialog.showModal();
       await intro(item);
-      if (item.type === 'case' && rewards[0].kind === 'car' && !operation.skip && !reduced.matches) await roll(item,rewards[0]);
+      if (item.type === 'case' && rewards[0].kind === 'car' && !operation.skip && !reduced.matches) await roll(item,[rewards[0]]);
       operation.busy = false;
       reveal(item,rewards);
       sendToGame('ready');
@@ -1284,8 +1366,24 @@ if (liveShop) {
     liveQuote = null;
     state.balance.coins = update.coins;
     paintWallet();
-    if (update.native) { dialog.close(); return; }
+    if (update.native || update.error === "full") { if (dialog.open) dialog.close(); return; }
     const car = cars.get(update.id);
+    if (update.results) {
+      const ids = update.ids ?? [update.id];
+      const winners = ids.map(id => cars.get(id));
+      try {
+        if (!winners.length || winners.some(winner => !winner)) return;
+        operation = { busy:true,skip:false,animations:new Set() };
+        if (!dialog.open) dialog.showModal();
+        await intro(item, undefined, winners.length);
+        if (!operation.skip && !reduced.matches && item.pool.length) await roll(item,winners);
+      } finally {
+        if (operation) operation.busy = false;
+        if (dialog.open) dialog.close();
+        sendToGame('case-animation-done',{token:update.token});
+      }
+      return;
+    }
     if (!car) {
       const errors = {full:'В гараже нет места для машины.',coins:'Не хватает монет.',price:'Цена изменилась. Проверь карточку ещё раз.',busy:'Дождись окончания открытия.',ad:'Реклама недоступна.'};
       toast(shopText(errors[update.error] || 'Этот товар сейчас недоступен.'));
@@ -1295,7 +1393,7 @@ if (liveShop) {
     }
     operation = { busy:true,skip:false,animations:new Set() };
     await intro(item);
-    if (!operation.skip && !reduced.matches) await roll(item,car);
+    if (!operation.skip && !reduced.matches) await roll(item,[car]);
     operation.busy = false;
     reveal(item,[car]);
     sendToGame('ready');

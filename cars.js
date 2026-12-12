@@ -122,7 +122,8 @@ const clubActive = () => isTgOrLocal() && ((S.paid?.clubUntil || 0) > Date.now()
 const clubDaysLeft = () => Math.max(1, Math.ceil(((S.paid?.clubUntil || 0) - Date.now()) / 86400000));
 const SLOT0 = 3, SLOT_COST = [13000, 27000, 50000, 83000, 130000, 220000, 330000, 530000, 830000, 1300000, 2000000, 3300000];
 const cap = () => SLOT0 + (D().slots || 0) + (clubActive() ? 2 : 0), SLOT_MAX = SLOT0 + SLOT_COST.length;
-const isFull = () => D().cars.length >= cap();
+const carFreeSlots = () => Math.max(0, cap() - D().cars.length);
+const isFull = () => carFreeSlots() === 0;
 function reserveCarSlot() {
   const d = D();
   if (isFull()) d.slots = d.cars.length + 1 - SLOT0;
@@ -137,7 +138,7 @@ function garageBar() {
     ? `<button class="btn sm green" style="margin-top:6px" data-act="dcClubDaily">${L("👑 Забрать ежедневный элитный бланк")}</button>`
     : `<small class="dc-slmax" style="display:block;margin-top:4px">${L("👑 Дневной элитный бланк получен · следующий через {0} ч", Math.max(1, Math.ceil((86400000 - (Date.now() - (S.paid?.clubDailyAt || 0))) / 3600000)))}</small>`) : "";
   return `<div class="card dc-slots${n >= c ? " full" : ""}"><div class="dc-slt">${L("🅿️ Места в гараже:")} <b>${n}/${c}</b>${n >= c ? `<span>${L("гараж полон")}</span>` : ""}${clubActive() ? ` <span class="dc-super-badge">${L("👑 Кортеж-клуб · +2 слота · +15% ({0} дн.)", clubDaysLeft())}</span>` : ""}</div>
-    <div class="dc-slbar">${cells}</div>${slotBtn()}${dailyBtn}</div>${isTgOrLocal() && !clubActive() ? `<div class="dc-club-hero" data-act="dcCase" data-v="pack:convoy_club" role="button" tabindex="0">
+    <div class="dc-slbar">${cells}</div>${slotBtn()}${dailyBtn}${D().pendingCars?.length ? `<button type="button" class="btn sm" data-act="dcPendingCar">${L("Забрать ожидающую машину · {0}",D().pendingCars.length)}</button>` : ""}</div>${isTgOrLocal() && !clubActive() ? `<div class="dc-club-hero" data-act="dcCase" data-v="pack:convoy_club" role="button" tabindex="0">
       <div class="dc-club-copy">
         <span class="dc-super-badge">${L("👑 ТОЛЬКО В TELEGRAM · ЭКСКЛЮЗИВ")}</span>
         <h3>${L("Закрытый Кортеж-клуб")}</h3>
@@ -185,12 +186,12 @@ function showClubPromoModal(force = false) {
   </div>`);
   return true;
 }
-function fullModal() {
+function fullModal(needed = 1) {
   if (isTgOrLocal() && !clubActive() && (S.paid?.clubPromo || 0) < 2 && Date.now() - (S.paid?.clubPromoAt || 0) >= 1800000) {
     S.paid.clubPromo = 2;
     save();
   }
-  openModal(`<h2>${L("🅿️ Гараж полон")}</h2><p>${L("Все места заняты ({0}/{1}). Продай ненужную тачку или расширь гараж — и открывай контейнеры дальше.", D().cars.length, cap())}</p>
+  openModal(`<h2>${L("🅿️ Не хватает места в гараже")}</h2><p>${L("Свободно мест: {0}. Для открытия нужно: {1}.", carFreeSlots(), needed)} ${L("Купи дополнительное место или продай старую машину в гараже.")}</p>
     ${clubFullHint()}${slotBtn()}<button class="btn alt" data-act="dcGoMy">${L("🚘 К моим тачкам")}</button><button class="btn alt" data-act="closeModal">${L("Закрыть")}</button>`);
   refreshDisabled();
 }
@@ -245,12 +246,13 @@ shopGrant = function (item, why) {                         // оплатили �
   if (/^uncar_/.test(item)) { if (takeCar(item.slice(6))) save(); return; }          // админ забрал тачку
   if (/^car_/.test(item)) { if (giveCar(item.slice(4))) { Platform.track("gift_car"); save(); } return; }   // тачка из админки
   if (item !== STAR_BOX_ITEM) return _shopGrant(item, why);
-  if (vkStarBox(STAR_BOX)) { ensureStarter(D()); reserveCarSlot(); }
-  const car = awardCar(carOfR(pick6(STAR_BOX.odds)));
+  if (vkStarBox(STAR_BOX)) ensureStarter(D());
+  const won = carOfR(pick6(STAR_BOX.odds));
+  const car = isFull() ? queuePaidCar(won, false) : awardCar(won);
   if (!why) S.paid.buys = (S.paid.buys || 0) + 1;
   Platform.track("paid_box"); Platform.happytime();
   save();
-  setTimeout(() => showPaidBox(STAR_BOX, car), 300);
+  if (car) setTimeout(() => showPaidBox(STAR_BOX, car), 300);
 };
 
 // ---------- выдача тачки из админки (подарок car_КЛЮЧ или читы): гараж полон — место добавляется само ----------
@@ -299,17 +301,21 @@ function poolCar(b) {                                       // донатный:
 }
 const nyCarFor = b => { if (b.pool) return poolCar(b); const r = pick6(b.odds); return (Math.random() < (b.ny || 0) && nyCarOfR(r)) || carOfR(r); };
 const nyPick = b => awardCar(nyCarFor(b), true);
-function nyOpen(kind) {
+function queuePaidCar(c, winter) {
+  (D().pendingCars ||= []).push({ k: c.k, w: winter });
+  toast(L("Машина ждёт выдачи. Освободи место в гараже."));
+  return null;
+}
+function nyOpen(kind, paid = false) {
   const b = NY_BOX[kind]; if (!b) return false;
-  reserveCarSlot();
-  let c = null;
-  if (kind === "sani") c = CK.sani;
-  const car = c ? awardCar(c, true) : nyPick(b);
-  Platform.track("ny_box_" + kind + "_" + car.x.k); save();
-  setTimeout(() => showPaidBox(b, car), 300);
+  if (!paid && isFull()) { fullModal(); return false; }
+  const c = kind === "sani" ? CK.sani : nyCarFor(b);
+  const car = isFull() ? queuePaidCar(c, true) : awardCar(c, true);
+  Platform.track("ny_box_" + kind + "_" + c.k); save();
+  if (car) setTimeout(() => showPaidBox(b, car), 300);
   return true;
 }
-window.DC_NY = { open: nyOpen, photo: img, full: isFull, busy: () => !!(opening || adBoxPending) };
+window.DC_NY = { open: nyOpen, photo: img, full: isFull, showFull: fullModal, busy: () => !!(opening || adBoxPending) };
 const storeBox = id => BOXES.find(b => b.id === (id === 'legend' ? 'leg' : id) && Number.isInteger(b.price));
 const storeBoxPrice = (d,b) => freeReady(d,b) ? 0 : clubActive() ? Math.round(b.price * 0.85 / 100) * 100 : b.price;
 window.DC_STORE = {
@@ -317,11 +323,15 @@ window.DC_STORE = {
     const b = storeBox(id);
     return b ? storeBoxPrice(D(),b) : null;
   },
-  take(id,quotedPrice) {
+  slots: carFreeSlots,
+  showFull: fullModal,
+  take(id, quotedPrice, count = 1) {
     const d = D(), b = storeBox(id);
-    if (!b || quotedPrice !== storeBoxPrice(d,b)) return { error:'price' };
-    if (opening || adBoxPending) return { error:'busy' };
-    if (isFull()) return { error:'full' };
+    if (!b || ![1, 2, 5, 10].includes(count)) return { error:'price' };
+    const unit = storeBoxPrice(d,b);
+    if (quotedPrice !== unit * count || (unit === 0 && count !== 1)) return { error:'price' };
+    if (opening || adBoxPending || shopBusy) return { error:'busy' };
+    if (carFreeSlots() < count) return { error:'full' };
     if (S.coins < quotedPrice) return { error:'coins' };
     if (freeReady(d,b)) {
       d.free[b.id] = 0;
@@ -330,7 +340,9 @@ window.DC_STORE = {
       S.coins -= quotedPrice;
       Platform.track('box_' + b.id);
     }
-    return { id:takeBoxCar(d,b).x.k };
+    const wins = Array.from({ length:count }, () => takeBoxCar(d,b,false));
+    save();
+    return stageBatchResult(b.n, wins, id);
   },
   adAt() { return Platform.adsOK ? D().adBox || 0 : null; },
   async takeAd() {
@@ -344,8 +356,19 @@ window.DC_STORE = {
       if (D() !== d || isFull()) return { error:'full' };
       d.adBox = Date.now() + AD_BOX_GAP;
       Platform.track('box_ad');
-      return { id:takeBoxCar(d,storeBox(AD_BOX)).x.k };
+      const b = storeBox(AD_BOX);
+      return stageBatchResult(b.n, [takeBoxCar(d,b)], "common");
     } finally { adBoxPending = false; }
+  },
+  receiveReceiptCar(key) {
+    if (CK[key] && !isFull()) return awardCar(CK[key]);
+  },
+  stageReceiptCase(title, paidCars, repeat) {
+    if (opening || adBoxPending || !paidCars.length || paidCars.some(car => !car)) return;
+    return stageBatchResult(title, paidCars, repeat).presentation;
+  },
+  finishBatch(presentation) {
+    if (opening?.presentation === presentation) opening?.finishBatch?.();
   },
   starLocked() { return !starUnlocked(D()) && !hidBox(STAR_BOX); },
   star() { return starUnlocked(D()) && !hidBox(STAR_BOX) ? starPrice() : null; }
@@ -361,7 +384,7 @@ garageSnap = function () {
   const g = _garageSnap(), x = shownCar();
   if (x) {
     const p = x.pl != null && plateById(x.pl);
-    g.car = [x.k, p ? [p.l1 + p.d + p.l23, p.reg, p.tier] : null];
+    g.car = [x.k, p ? packSnapPlate(p) : null];
     if (activeKit(CK[x.k], x)) g.car.push(x.tune);
   }
   g.cs = D().cars.slice(0, 40).map(v => v.k);              // все тачки игрока — для админки (список «Тачки игрока»)
@@ -531,14 +554,14 @@ const carOfR = r => { const l = CARS.filter(c => c.r === r && !c.ny); return l[r
 const nyCarOfR = r => { const l = CARS.filter(c => c.r === r && c.ny && c.k !== "sani"); return l.length ? l[rnd(l.length)] : null; };
 const nyWinter = () => !!(window.NY && NY.on() && Math.random() < 0.1);   // в праздники 10% тачек из контейнеров — в зимней ливрее
 function ov() { let o = $("dcOv"); if (!o) { o = document.createElement("div"); o.id = "dcOv"; document.body.appendChild(o); } return o; }
-function takeBoxCar(d,b) {
+function takeBoxCar(d,b,write = true) {
   const car = b.nyb ? nyPick(b) : awardCar(carOfR(pick6(b.odds)), nyWinter());
   if (b.elite && !starUnlocked(d)) {
     d.eliteOpened = true;
     if (!hidBox(STAR_BOX)) toast(L("⭐ Звёздный контейнер теперь доступен!"));
     Platform.track("dc_star_unlock");
   }
-  save();
+  if (write) save();
   return car;
 }
 function showPaidBox(b, car) {
@@ -553,7 +576,7 @@ function showPaidBox(b, car) {
 }
 async function animateBox(b, { x, isNew }) {
   const win = CK[x.k], c = boxCol(b), o = ov();
-  opening = { id: x.id, b, skip: false }; renderHeader();
+  opening = { id: x.id, b, isNew, skip: false }; renderHeader();
   $("fx").style.zIndex = 75;
   o.style.setProperty("--rc", c); o.classList.add("on");
   o.innerHTML = `<div class="dco"><div class="dco-t">${b.n}</div>${crate(b)}<div class="dco-m">${L("Вскрываем…")}</div></div>`;
@@ -563,7 +586,7 @@ async function animateBox(b, { x, isNew }) {
   const r = cr.getBoundingClientRect(); fx.burst(r.left + r.width / 2, r.top + r.height / 2, 60, [c, "#fff"], { speed: 420, g: 120 });
   await wait(380);
   await roulette(b, win);
-  if (opening) reveal(win, x, isNew);
+  if (opening?.id === x.id) showBatchResult(b.n, [{ x, isNew }], b.star && DC_STORE.star() ? "star" : "");
 }
 async function roulette(b, win) {
   const o = ov(), N = 56, W = 4, step = 128;
@@ -587,29 +610,137 @@ async function roulette(b, win) {
   Sx.stop(); const w = $("dcWin"); if (w) w.classList.add("win"); buzz(40);
   await wait(opening && opening.skip ? 50 : 750);
 }
-async function reveal(c, x, isNew) {
-  const R = RC[c.r], o = ov(), sup = c.r === 5;
-  if (sup) {   // суперлегенда: тишина и гул, потом триколор
-    o.style.setProperty("--rc", "#000"); o.innerHTML = `<div class="dco"><div class="dco-t" style="color:#fff">…</div></div>`;
-    tone(55, 1.4, "sine", .35, 0, 110); buzz(300); await wait(1300);
-    o.classList.remove("quake"); void o.offsetWidth; o.classList.add("quake");
+function batchSaleWarning(w) { return w.isNew || CK[w.x.k].r >= 3; }
+const bestBatchCar = wins => wins.reduce((best, win) => CK[win.x.k].r > CK[best.x.k].r ? win : best);
+let batchPresentation = 0;
+function stageBatchResult(title, wins, repeat) {
+  for (const key of new Set(wins.map(win => win.x.k))) {
+    const preview = new Image();
+    preview.src = img(key);
   }
-  o.style.setProperty("--rc", R.c);
-  o.innerHTML = `<div class="dco" style="--rc:${R.c}"><div class="dco-rays${sup ? " tri" : ""}"></div>
-    <div class="dco-tag${sup ? " tri" : ""}">${R.tag}${isWinter(c, x) ? " • " + L("❄️ ЗИМНЯЯ") : ""}${isNew ? " • " + L("НОВАЯ!") : ""}</div>
-    ${carView(c, x)}
-    <div class="dco-n">${c.n}</div>
-    <div class="dco-i"><div>${L("Стоимость")}<b>${fmt(c.p)} 💰</b></div><div>${L("С номером")}<b style="color:var(--ok)">${L("от +{0}/30 сек", fmt(c.base * (isWinter(c, x) ? WINTER : 1) * PAY_SEC))}</b></div></div>
-    <div class="dco-b"><button class="btn green" data-act="dcPick" data-id="${x.id}">${L("🔢 Повесить номер")}</button>
-      <div class="row2"><button class="btn alt" data-act="dcSellWon">${L("Продать {0}", fmt(c.p * SELL))}</button>${isFull() && !vkStarBox(opening.b) ? `<button class="btn alt" data-act="dcFull">${L("🅿️ Гараж полон")}</button>` : opening.b.once ? "" : !opening.b.star || (starUnlocked(D()) && !hidBox(opening.b)) ? `<button class="btn" data-act="dcAgain">${L("Ещё ↻")}</button>` : ""}</div>
-      <button class="btn alt dco-close" data-act="dcClose">${L("Закрыть — тачка останется в гараже")}</button></div></div>
-    <button class="dco-x" data-act="dcClose" aria-label="${L("Закрыть")}">✕</button>`;
-  fitPlates(o);
-  flash(); Sx.win(c.r); buzz(c.r >= 3 ? 200 : 60);
-  const cx = innerWidth / 2, cy = innerHeight * .4, cols = sup ? ["#fff", "#2f6bff", "#ff2e3e", "#5ef2ff"] : [R.c, "#fff"];
-  fx.burst(cx, cy, 30 + c.r * 25, cols, { speed: 260 + c.r * 50, g: 140 });
-  if (c.r >= 3) setTimeout(() => fx.confetti(sup ? 220 : 90, sup ? cols : undefined), 250);
-  if (sup) for (let k = 1; k <= 3; k++) setTimeout(() => { flash(); fx.firework(Math.random() * innerWidth, innerHeight * (.2 + Math.random() * .4)); Sx.boom(); }, 900 * k);
+  const pending = {
+    presentation: ++batchPresentation,
+    finishBatch() {
+      if (opening !== pending) return;
+      clearTimeout(timeout);
+      showBatchResult(title, wins, repeat);
+    }
+  };
+  opening = pending;
+  const timeout = setTimeout(pending.finishBatch, 6000);
+  return { results:true, ids:wins.map(win => win.x.k), presentation:pending.presentation };
+}
+function showBatchResult(title, wins, repeat = "") {
+  const best = bestBatchCar(wins);
+  const many = wins.length > 1, rank = CK[best.x.k].r;
+  const batch = opening = { title, repeat, wins: wins.map(w => ({ ...w, status: "" })) };
+  const o = ov(); o.classList.remove("quake"); o.classList.add("on");
+  o.style.setProperty("--rc", RC[rank].c);
+  if (many) renderBatchGrid(batch);
+  else renderSingleCarResult(true);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  setTimeout(() => {
+    if (opening !== batch) return;
+    Sx.win(rank); buzz(rank >= 3 ? 150 : 45);
+  }, many || reduced ? 0 : 510);
+  renderHeader();
+}
+function batchResultContent(batch, body) {
+  const many = batch.wins.length > 1;
+  return `<div class="dco-batch-header"><div><h2 id="dcBatchTitle" tabindex="-1">${L("Что выпало · {0}", batch.wins.length)}</h2><p>${escapeHTML(batch.title)}</p></div>
+    <button type="button" class="dco-batch-close" data-act="dcClose" aria-label="${L("Закрыть")}">✕</button></div>
+    ${body}
+    <footer class="dco-batch-footer">
+      ${batch.repeat ? `<button type="button" class="btn dco-batch-again" data-act="dcBatchAgain">${L("Ещё контейнер")} ↻</button>` : ""}
+      <button type="button" class="btn alt dco-batch-done" data-act="dcClose">${L(many ? "Готово · остальные в гараж" : "Готово")}</button>
+    </footer>`;
+}
+function batchSellButton(x, price) {
+  if (starterProtected(D(), x)) return `<span class="dco-batch-kept">${L("Продажа после первой выплаты")}</span>`;
+  return `<button type="button" class="btn alt dco-batch-sell" data-act="dcBatchSell" data-id="${x.id}">${L("Продать за {0} 💰", fmt(price * SELL))}</button>`;
+}
+function renderBatchGrid(batch) {
+  const cards = batch.wins.map(({ x, isNew }, index) => {
+    const c = CK[x.k], r = RC[c.r], winter = isWinter(c, x);
+    return `<article class="dco-drop" style="--drop-color:${r.c};--drop-delay:${index * 24}ms" aria-labelledby="dcDropName${x.id}">
+      <div class="dco-drop-flag"><span>${r.n}${winter ? " ❄️" : ""}</span>${isNew ? `<b>${L("НОВАЯ!")}</b>` : ""}</div>
+      <img class="dco-drop-photo${winter ? " dc-winter" : ""}" src="${tuningPhoto(c, activeKit(c, x))}" alt="">
+      <h3 id="dcDropName${x.id}">${escapeHTML(c.n)}</h3>
+      ${batchSellButton(x, c.p)}
+    </article>`;
+  }).join("");
+  const grid = `<div class="dco-drop-grid" role="group" aria-label="${L("Выпавшие машины")}">${cards}</div>`;
+  const o = ov();
+  o.innerHTML = `<section class="dco-batch dco-batch-multiple" style="--drop-columns:${Math.min(5, batch.wins.length)}" role="dialog" aria-modal="true" aria-labelledby="dcBatchTitle">${batchResultContent(batch, grid)}</section>`;
+  $("dcBatchTitle").focus({ preventScroll: true });
+}
+function renderSingleCarResult(animate = false, focus = "") {
+  if (opening?.wins?.length !== 1) return;
+  const batch = opening, o = ov(), oldDialog = o.querySelector(".dco-batch");
+  const oldScroll = oldDialog?.scrollTop || 0;
+  const { x, status, isNew } = batch.wins[0], c = CK[x.k], r = RC[c.r];
+  const p = x.pl == null ? null : plateById(x.pl), sold = status === "sold";
+  const inProfile = D().show === x.id;
+  const incomeHint = !p ? L("от +{0}/30 сек", fmt(c.base * (isWinter(c, x) ? WINTER : 1) * PAY_SEC))
+    : L("+{0}/30 сек", fmt(carInc(x) * PAY_SEC));
+  const hero = `<div class="dco-batch-stage${animate ? " dco-batch-reveal" : ""}${sold ? " sold" : ""}">
+    <div class="dco-batch-beams" aria-hidden="true"></div>
+    <div class="dco-batch-floor" aria-hidden="true"></div>
+    <div class="dco-batch-flag"><span>${r.tag}</span>${isNew ? `<b>${L("НОВАЯ!")}</b>` : ""}${isWinter(c, x) ? '<span aria-hidden="true">❄️</span>' : ""}</div>
+    <img class="dco-batch-car${isWinter(c, x) ? " dc-winter" : ""}" src="${tuningPhoto(c, activeKit(c, x))}" alt="${escapeHTML(c.n)}" fetchpriority="high">
+    ${animate ? '<i class="dco-batch-door left" aria-hidden="true"></i><i class="dco-batch-door right" aria-hidden="true"></i><i class="dco-batch-sweep" aria-hidden="true"></i>' : ""}
+    <h3 aria-live="polite">${escapeHTML(c.n)}</h3>
+  </div>`;
+  const actions = sold ? `<p class="dco-batch-status" role="status">${L("Продано: +{0} 💰", fmt(c.p * SELL))}</p>` : `<div class="dco-batch-meta">
+    <div><small>${L("Стоимость")}</small><b>${fmt(c.p)} 💰</b></div>
+    <div><small>${L("Доход с номером")}</small><b class="income">${incomeHint}</b></div>
+    ${p ? `<div class="dco-batch-mounted">${plateHTML(p, "mini")}${pairK(c,x,p) > 1 ? `<small>${L("💎 пара")} ×${pairK(c,x,p)}</small>` : ""}</div>` : ""}
+  </div>
+  <div class="dco-batch-actions">
+    <button type="button" class="btn dco-batch-plate" data-act="dcPick" data-id="${x.id}">${p ? L("Сменить номер") : L("🔢 Повесить номер")}</button>
+    ${status ? `<span class="dco-batch-kept" role="status">✓ ${L("В гараже")}</span>` : `<button type="button" class="btn alt" data-act="dcBatchKeep" data-id="${x.id}">${L("В гараж")}</button>`}
+    ${status ? "" : batchSellButton(x, c.p)}
+    <button type="button" class="btn alt dco-batch-profile" data-act="dcShow" data-id="${x.id}" aria-pressed="${inProfile}">${inProfile ? L("✓ Стоит в профиле") : L("👤 В профиль")}</button>
+  </div>`;
+  const html = batchResultContent(batch, hero + actions);
+  if (oldDialog) oldDialog.innerHTML = html;
+  else o.innerHTML = `<section class="dco-batch" role="dialog" aria-modal="true" aria-labelledby="dcBatchTitle">${html}</section>`;
+  const dialog = o.querySelector(".dco-batch");
+  dialog.scrollTop = oldScroll;
+  if (focus === "profile") dialog.querySelector(".dco-batch-profile")?.focus({ preventScroll: true });
+  if (focus === "plate") dialog.querySelector(".dco-batch-plate")?.focus({ preventScroll: true });
+  if (!oldDialog || focus === "done") dialog.querySelector(".dco-batch-done").focus({ preventScroll: true });
+}
+function repeatBatchCar() {
+  const key = opening?.repeat;
+  if (!key) return;
+  closeOv();
+  ACTS.dcCase({ v: key });
+}
+function batchDecision(id, sell, el) {
+  const w = opening?.wins?.find(v => v.x.id === id);
+  if (!w || w.status) return;
+  if (sell && batchSaleWarning(w) && !el.dataset.sure) {
+    el.dataset.sure = "1"; const label = el.textContent;
+    el.textContent = L("Точно? Жми ещё раз");
+    setTimeout(() => { if (el.isConnected) { delete el.dataset.sure; el.textContent = label; } }, 3000);
+    return;
+  }
+  if (sell && !sellCar(id)) return;
+  w.status = sell ? "sold" : "kept";
+  renderHeader();
+  const card = sell && el.closest(".dco-drop");
+  if (card) {
+    const result = document.createElement("span");
+    result.className = "dco-drop-sold";
+    result.setAttribute("role", "status");
+    result.tabIndex = -1;
+    result.textContent = L("Продано: +{0} 💰", fmt(CK[w.x.k].p * SELL));
+    const focused = document.activeElement === el;
+    card.classList.add("sold");
+    el.replaceWith(result);
+    if (focused) result.focus({ preventScroll: true });
+  } else renderSingleCarResult(false, sell ? "done" : "plate");
 }
 function closeOv() { const o = ov(); o.classList.remove("on", "quake"); o.innerHTML = ""; $("fx").style.zIndex = ""; opening = null; renderCars(); showVkWelcome(); }
 
@@ -708,14 +839,19 @@ function openTuningCatalog() {
 }
 
 function pickPlate(id) {
-  const x = D().cars.find(v => v.id === id), c = CK[x.k];
+  const x = D().cars.find(v => v.id === id);
+  if (!x) return;
+  const c = CK[x.k], fromDrop = opening?.wins?.some(w => w.x.id === id);
   const on = new Map(D().cars.filter(v => v.pl != null).map(v => [v.pl, v]));
-  const list = S.plates.slice().sort((a, b) => b.tier - a.tier || b.val - a.val).slice(0, 60);
+  const occupied = p => on.has(p.id) && on.get(p.id).id !== id;
+  const list = S.plates.slice().sort((a, b) => fromDrop
+    ? Number(occupied(a)) - Number(occupied(b)) || carMult(c, x, b) - carMult(c, x, a) || b.val - a.val
+    : b.tier - a.tier || b.val - a.val).slice(0, 60);
   const curP = x.pl != null ? plateById(x.pl) : null;
   const hasPairNow = curP && pairK(c, x, curP) > 1;
   const hasMatchingInGarage = list.some(p => p.tier === c.r);
   const hasShop = !!document.querySelector('nav button[data-tab="shop"]');
-  const showUpsell = !hasPairNow && (Platform.canPay || hasShop);
+  const showUpsell = !fromDrop && !hasPairNow && (Platform.canPay || hasShop);
   const stdKey = c.r >= 4 ? "sevens" : "platepick";
   const stdTitle = c.r >= 4 ? L("Три семёрки (Легенда)") : L("Номер на выбор (А 777 АА 77)");
   const stdPrice = (c.r >= 4 ? priceOf("garage_case_sevens", 29) : priceOf("garage_plate_0", 25)) || (c.r >= 4 ? "29 ⭐" : "25 ⭐");
@@ -738,18 +874,31 @@ function pickPlate(id) {
     <div class="dc-pick">${list.length ? list.map(p => { const m = carMult(c, x, p), pk = pairK(c, x, p), other = on.get(p.id);
       return `<div class="item${x.pl === p.id ? " cur" : ""}" data-act="dcHang" data-id="${id}" data-p="${p.id}">${plateHTML(p)}<div class="info"><b style="color:${TIERS[p.tier].color}">${TIERS[p.tier].name}</b><br>${other && other.id !== id ? L("сейчас на {0}", CK[other.k].n) : x.pl === p.id ? L("висит сейчас") : ""}</div>
         <div class="dc-mult">${L("+{0}/30 сек", fmt(c.base * m * PAY_SEC))}${pk > 1 ? `<small>${pk === NY_PAIR ? L("🎄 ×2") : L("💎 пара")}</small>` : ""}</div></div>`; }).join("") : `<div class="dc-empty">${L("В гараже нет номеров — купи бланки на вкладке «Номера»")}</div>`}</div>
-    ${x.pl != null ? `<button class="btn alt" data-act="dcUnhang" data-id="${id}">${L("Снять номер")}</button>` : ""}<button class="btn alt" data-act="closeModal">${L("Закрыть")}</button>`);
+    ${x.pl != null ? `<button class="btn alt" data-act="dcUnhang" data-id="${id}">${L("Снять номер")}</button>` : ""}
+    ${fromDrop && !list.length ? `<button class="btn green" data-act="dcBatchBuyPlate">${L("К бланкам номеров")}</button>` : ""}
+    <button class="btn alt" data-act="closeModal">${L(fromDrop ? "Назад к машинам" : "Закрыть")}</button>`);
 }
 async function hang(id, pid) {
-  const d = D(), x = d.cars.find(v => v.id === id), c = CK[x.k], p = plateById(pid); if (!x || !p) return;
+  const d = D(), x = d.cars.find(v => v.id === id), p = plateById(pid);
+  if (!x || !p) return;
+  const c = CK[x.k], drop = opening?.wins?.find(w => w.x.id === id);
   for (const v of d.cars) if (v.pl === pid) v.pl = null;   // номер переезжает с другой тачки
   const old = x.pl != null && plateById(x.pl); if (old && old.dcLock) { old.lock = false; delete old.dcLock; }
   if (!p.lock) { p.lock = true; p.dcLock = true; }       // номер на тачке защищён от продажи и слияния
-  x.pl = pid; closeModal(); if (opening) closeOv();
+  x.pl = pid; closeModal();
+  if (drop) {
+    renderSingleCarResult(false, "plate");
+  } else if (opening) closeOv();
   if (!d.firstPlate) { d.firstPlate = true; Platform.track("dc_first_plate"); }
   save();
-  d.sub = "my"; d.filt = -1; renderCars(); renderMy(id);
-  const card = $("dcc" + id); if (card) card.scrollIntoView({ block: "center" });
+  let card = null;
+  if (!drop) {
+    d.sub = "my"; d.filt = -1;
+    if (tab !== "cars") openTab("cars");
+    renderCars(); renderMy(id);
+    card = $("dcc" + id);
+    if (card) card.scrollIntoView({ block: "center" });
+  }
   Sx.whoosh(1); await wait(560);
   const pl = card && card.querySelector(".dc-fr .plate");
   if (pl) { const r = pl.getBoundingClientRect(); for (const sx of [r.left + 4, r.right - 4]) { Sx.screw(); fx.burst(sx, r.top + r.height / 2, 8, ["#fff", "#ffd23f"], { speed: 140, life: .4 }); buzz(12); await wait(120); } }
@@ -778,8 +927,11 @@ function sellCar(id) {
   if (p && p.dcLock) { p.lock = false; delete p.dcLock; }
   if (d.show === id) d.show = null;
   d.cars = d.cars.filter(v => v.id !== id); gain(c.p * SELL); Snd.sell(); fx.fly(innerWidth / 2, innerHeight / 2, 10); toast(L("Продано: +{0} 💰", fmt(c.p * SELL))); save();
+  return true;
 }
 Object.assign(ACTS, {
+  dcBatchAgain: repeatBatchCar,
+  dcBatchBuyPlate: () => { closeModal(); closeOv(); openTab("buy"); },
   dcTune: d => openTuning(+d.id),
   dcTunePreview: d => previewTuning(+d.v),
   dcTuneApply: () => {
@@ -807,21 +959,31 @@ Object.assign(ACTS, {
   dcTuningCatalog: () => openTuningCatalog(),
   dcSub: d => { D().sub = d.v === "coll" ? "coll" : "my"; renderCars(); },
   dcCase: () => ACTS.shop(),
-  dcFull: () => fullModal(),
+  dcFull: () => { if (opening) closeOv(); fullModal(); },
+  dcBatchKeep: d => batchDecision(+d.id,false),
+  dcBatchSell: (d,e,el) => batchDecision(+d.id,true,el),
+  dcPendingCar: () => {
+    if (opening || adBoxPending) return;
+    const queue = D().pendingCars; if (!queue?.length) return;
+    if (isFull()) { fullModal(); return; }
+    const reward = queue[0], c = CK[reward.k]; if (!c) return;
+    const w = awardCar(c,reward.w); queue.shift(); save();
+    showBatchResult(L("Ожидающая машина"),[w]);
+  },
   dcSlot: () => buySlot(),
   dcGoMy: () => { closeModal(); if (opening) closeOv(); D().sub = "my"; if (tab === "cars") renderCars(); else openTab("cars"); },
   dcSkip: () => { if (opening && opening.an) { opening.skip = true; opening.an.finish(); } },
-  dcAgain: () => { closeOv(); if (DC_STORE.star()) shopBuy(STAR_BOX_ITEM); },
   dcClose: () => { if (opening && opening.an && opening.an.playState !== "finished") return; closeOv(); },
   dcShow: d => {                                       // одна тачка в профиле — её видят друзья и рейтинг
     const id = +d.id, dd = D(); dd.show = dd.show === id ? null : id; save(); try { sendState(); } catch (e) {}
     toast(dd.show ? L("👤 Тачка теперь в профиле — её видят друзья и рейтинг") : L("Тачка убрана из профиля"));
-    if (!$("modal").classList.contains("hidden") && $("pfNick")) { pfSync(); openProfile(); } else if (tab === "cars") renderCars();
+    if (opening?.wins) renderSingleCarResult(false, "profile");
+    else if (!$("modal").classList.contains("hidden") && $("pfNick")) { pfSync(); openProfile(); }
+    else if (tab === "cars") renderCars();
   },
-  dcSellWon: () => { const id = opening.id; closeOv(); sellCar(id); renderCars(); },
   dcPick: d => pickPlate(+d.id),
   dcHang: d => hang(+d.id, +d.p),
-  dcUnhang: d => { const x = D().cars.find(v => v.id === +d.id), p = x && plateById(x.pl); if (p && p.dcLock) { p.lock = false; delete p.dcLock; } if (x) x.pl = null; closeModal(); renderCars(); save(); },
+  dcUnhang: d => { const x = D().cars.find(v => v.id === +d.id), p = x && plateById(x.pl); if (p && p.dcLock) { p.lock = false; delete p.dcLock; } if (x) x.pl = null; closeModal(); if (opening?.wins) renderSingleCarResult(false, "plate"); else renderCars(); save(); },
   dcSell: (d, e, el) => {                              // продажа в два нажатия, чтобы не продать тачку случайно
     if (!el.dataset.sure) {
       el.dataset.sure = 1; const was = el.textContent; el.textContent = L("Точно? Жми ещё раз"); el.classList.add("sure");

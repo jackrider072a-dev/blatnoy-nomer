@@ -98,13 +98,13 @@ const fresh = () => ({
   v: 5, sets: {}, merges: 0, mergeBest: 0, story: { ch: 0, intro: false, ev: {} }, tut: 0, carTutorial: 1, title: "", achClaim: {}, coins: START_COINS, drawn: 0, goal: 0, forge: { sel: [], coins: 0, target: null, lots: [], lotsAt: 0, boost: false, tries: 0, wins: 0, legend: 0 }, forgePend: null, earned: 0, earnedRun: 0, plates: [], found: {}, up: {}, bought: 0, sold: 0,
   tc: [0, 0, 0, 0, 0, 0], pity: 0, xp: 0, lvl: 1, pts: 0, prest: 0, orders: [], ordAt: 0, ach: {},
   daily: { last: "", streak: 0 }, mini: { best: 0, next: 0, plays: 0 },
-  set: { music: true, sfx: true, vib: true, auto: -1, city: true }, market: null, t: Date.now(), nid: 1,
+  set: { music: true, sfx: true, vib: true, auto: -1, city: true, plateCountry: "ru" }, market: null, t: Date.now(), nid: 1,
   playSec: 0, payAcc: 0, payT: 0, ordersDone: 0, buffUntil: 0, buyers: 0, taxis: 0, botAcc: 0, adNext: 0, refPromptAt: 0,
   subs: { at: 0, n: 0 },                               // бонусы за подписку (только Telegram): tg/vk — получено, at/n — когда и сколько раз звали
   paid: { x2: 0, got: [], starter: 0, starterUntil: 0 }, // покупки за звёзды (Telegram): x2 — доход ×2 навсегда, got — id уже выданных платежей, набор новичка
   vkPostRewards: [], // выдачи за задания ВКонтакте, уже применённые к сохранению
   quests: { day: "", list: [], chest: 0 },              // задания дня: list — [{ k, n, base, got, nt }], chest — сундук за все три забран
-  album: { got: {}, rw: {} },                           // альбом номеров: got — собранные клетки ("r:77", "d:777"…), rw — забранные награды страниц ("reg1" — половина, "reg2" — вся)
+  album: { got: {}, rw: {}, foreign: { plates: {} } },
   soc: { resp: 0 },                                     // сколько респектов гаражу игрок уже видел (Telegram)
   bot: { on: true, pack: "basic", sell: -2, merge: -1, reserve: 0, wish: [], log: [], n: 0, found: 0 },   // помощник: вкл, бланк, что продавать (-2 — как авто-продажа), автослияние до редкости (-1 — нет), запас денег, «ищу номер», журнал
   cos: { own: [], hold: "", fx: "", gar: "" },          // оформление за монеты: купленное (own: "hold:gold"), что надето
@@ -118,12 +118,14 @@ const adBoostOn = () => Date.now() < (tonAds?.activeUntil || 0);
 const garageBuffUntil = () => Math.max(S.buffUntil, tonAds?.activeUntil || 0);
 function normalize(r) {                              // сохранение (локальное или облачное) → полное состояние игры
   const s = Object.assign(fresh(), r); s.set = Object.assign(fresh().set, r.set); s.mini = Object.assign(fresh().mini, r.mini); s.daily = Object.assign(fresh().daily, r.daily);
+  if (!["ru", "ua", "by"].includes(s.set.plateCountry)) s.set.plateCountry = "ru";
   s.forge = Object.assign(fresh().forge, r.forge);                        // мастерская: старые сейвы с другим форматом
   s.subs = Object.assign(fresh().subs, r.subs);
   s.paid = Object.assign(fresh().paid, r.paid); if (!Array.isArray(s.paid.got)) s.paid.got = [];
   if (!Array.isArray(s.vkPostRewards)) s.vkPostRewards = [];
   s.quests = Object.assign(fresh().quests, r.quests); if (!Array.isArray(s.quests.list)) s.quests.list = [];
   s.album = Object.assign(fresh().album, r.album); s.album.got = Object.assign({}, s.album.got); s.album.rw = Object.assign({}, s.album.rw);
+  s.album.foreign = { plates: Object.assign({}, r.album?.foreign?.plates) };
   s.soc = Object.assign(fresh().soc, r.soc);
   s.bot = Object.assign(fresh().bot, r.bot); if (!Array.isArray(s.bot.wish)) s.bot.wish = []; if (!Array.isArray(s.bot.log)) s.bot.log = [];
   s.cos = Object.assign(fresh().cos, r.cos); if (!Array.isArray(s.cos.own)) s.cos.own = [];
@@ -340,7 +342,7 @@ function mk(l1, d, l2, l3, reg) { return { l1, d, l23: l2 + l3, reg }; }
 function randPlate(reg) { return mk(pick(LETTERS), String(100 + rnd(900)), pick(LETTERS), pick(LETTERS), reg || pick(NORMAL_REG)); }
 const seriesOf = p => p.l1 + p.l23;
 // цифры совпадают с регионом: 077 при 77, 199 при 199, 002 при 02 — «зеркало региона»
-const isCombo = p => p.d === p.reg.padStart(3, "0");
+const isCombo = p => !p.country && p.d === p.reg.padStart(3, "0");
 function classify(p) {
   if (p.sk) return 4;                                     // особые номера — всегда легенда
   const ser = seriesOf(p), elite = ELITE_REG.includes(p.reg);
@@ -370,7 +372,8 @@ function build(tier) {
   return p;
 }
 // ----- один номер — один экземпляр у игрока: генерация обходит то, что уже есть (гараж, номер «на столе», пачка из 10)
-const plateKey = p => (p.sk ? p.sk + ":" + p.x + ":" : "") + p.l1 + p.d + p.l23 + p.reg;
+const plateKey = p => p.country ? [p.country, p.d, p.l23, p.reg].join(":")
+  : (p.sk ? p.sk + ":" + p.x + ":" : "") + p.l1 + p.d + p.l23 + p.reg;
 let drawBatch = [];
 function heldKeys(except) {
   const s = new Set();
@@ -392,6 +395,11 @@ function respecDigits(p) { p.x = p.sk === "diplo" ? String(1 + rnd(999)).padStar
 // перевыдать дубль: та же редкость, замок/история остаются, меняются только символы
 function reissue(p, held) {
   const old = p.sk ? specStr(p) : plateStr(p);
+  if (p.country) {
+    Object.assign(p, foreignCombination(p.country, p.tier, held));
+    delete p.wc;
+    return old;
+  }
   if (p.sk) { for (let i = 0; i < 400 && held.has(plateKey(p)); i++) respecDigits(p); }
   else { const [q, c] = buildFree(p.tier, held); p.l1 = q.l1; p.d = q.d; p.l23 = q.l23; p.reg = q.reg; p.tier = c; }
   p.val = plateValue(p, p.tier); delete p.wc;
@@ -399,7 +407,7 @@ function reissue(p, held) {
 }
 // старые сейвы: если в гараже два одинаковых номера — один остаётся (купленный в МРЭО / под замком / полученный раньше), остальные перевыдаются
 function restorePend() {
-  const p = S.pend; S.pend = null; if (!p || !p.l1) return;
+  const p = S.pend; S.pend = null; if (!p || !(p.l1 || p.country)) return;
   if (!S.plates.some(x => x.id === p.id)) { keepPlate(p); setTimeout(() => toast(L("🚘 Номер {0} ждал тебя — он в гараже", p.sk ? specStr(p) : plateStr(p))), 1800); }
   save();
 }
@@ -432,7 +440,7 @@ function rollTier(packId) {
   for (let i = 0; i <= TOP; i++) { r -= ws[i]; if (r <= 0) return i; }
   return first;
 }
-function drawPlate(packId, minTier = 0) {
+function drawPlate(packId, minTier = 0, country = "ru") {
   let want = Math.max(rollTier(packId), minTier), gift = false;
   S.drawn++;
   // подарки новичку: 1-й номер — редкий, 2–4-й — обычные (сразу собираются в первое слияние), 7-й — блатной
@@ -444,10 +452,14 @@ function drawPlate(packId, minTier = 0) {
   if (want >= 3) S.pity = 0;
   let p, tier;
   [p, tier] = buildFree(want, heldKeys());
-  if (S.drawn > 10 && Math.random() < specChance(packId)) { const sp = makeSpecial(packId); S.pity = 0; return sp; }   // особый номер: такси, полиция, военный, дипломат
-  return { id: S.nid++, l1: p.l1, d: p.d, l23: p.l23, reg: p.reg, tier, val: plateValue(p, tier), got: Date.now(), gift, pack: packId };
+  if (S.drawn > 10 && Math.random() < specChance(packId)) {
+    const special = makeSpecial(packId); S.pity = 0;
+    return localizePlate(special, country);
+  }
+  return localizePlate({ id: S.nid++, ...p, tier, val: plateValue(p, tier), got: Date.now(), gift, pack: packId }, country);
 }
 function plateHTML(p, cls = "") {
+  if (p.country) return foreignPlateHTML(p, cls);
   if (p.sk) {
     const cs = specChars(p).map(([c, k]) => k === 2 ? `<span class="gap"></span>` : `<span class="c${k ? " L" : ""}">${c}</span>`).join("");
     return `<div class="plate p${p.tier} sp sp-${p.sk} ${cls}"><div class="m">${cs}</div><div class="r"><b class="c">${p.reg}</b><i>RUS<em class="flag"></em></i></div></div>`;
@@ -456,6 +468,7 @@ function plateHTML(p, cls = "") {
   return `<div class="plate p${p.tier} ${cls}"><div class="m">${cs}</div><div class="r"><b class="c">${p.reg}</b><i>RUS<em class="flag"></em></i></div></div>`;
 }
 function plateNote(p) {
+  if (p.country) return L("Серия {0} · {1}", p.l23, L(FOREIGN_ALBUM[p.country].regions[p.reg]));
   if (p.sk) return L("{0} Особый номер «{1}» — выпадает очень редко", SPECIAL[p.sk].ico, SPECIAL[p.sk].n);
   const ser = seriesOf(p);
   if (p.tier === 5) return L("Спецсерия «АМР» 97 региона с цифрами «{0}» — таких номеров единицы", p.d);
@@ -470,9 +483,11 @@ function plateNote(p) {
 function markFound(p) {
   if (p.sk) { S.found["t:4"] = true; albumAdd(p); wishCheck(p); return; }
   const ser = seriesOf(p), keys = ["t:" + p.tier];
-  if (SERIES_INFO[ser]) keys.push("s:" + ser);
-  if (SPECIAL_DIGITS.includes(p.d)) keys.push("d:" + p.d);
-  if (ELITE_REG.includes(p.reg)) keys.push("r:" + p.reg);
+  if (!p.country) {
+    if (SERIES_INFO[ser]) keys.push("s:" + ser);
+    if (SPECIAL_DIGITS.includes(p.d)) keys.push("d:" + p.d);
+    if (ELITE_REG.includes(p.reg)) keys.push("r:" + p.reg);
+  }
   for (const k of keys) if (!S.found[k]) { S.found[k] = true; setProgress(k); }
   albumAdd(p); wishCheck(p);
 }
@@ -546,18 +561,29 @@ function updatePity() {
   $("pitybar").style.width = clamp(S.pity / max * 100, 0, 100) + "%";
   $("pitytxt").textContent = L("До гарантированного блатного номера: {0}", Math.max(0, max - S.pity));
 }
+const freePlateSlots = () => Math.max(0, slots() - S.plates.length - (pending ? 1 : 0));
+function hasRoomForPlates(count) {
+  const free = freePlateSlots();
+  if (free >= count) return true;
+  Snd.err();
+  toast(L("Свободно мест: {0}. Для открытия нужно: {1}.", free, count));
+  return false;
+}
 function buy(id, free = false) {
   if (rolling) return;
   const P = PACKS[id];
   if (!free && S.lvl < P.lvl) return toast(L("Откроется на уровне {0}", P.lvl));
+  if (!free && !hasRoomForPlates(1)) return;
   const c = free ? 0 : packPrice(id);
   if (!free && S.coins < c) { Snd.err(); return toast(Platform.adsOK ? L("Не хватает денег — таксуй или посмотри рекламу") : L("Не хватает денег — таксуй")); }
   ac(); Mus.start();
   if (pending) resolvePending(false);
   S.coins -= c; S.bought++; addXp(P.xp);
   if (S.bought === 1 || S.bought === 10 || S.bought === 100) Platform.track("buy_" + S.bought);
-  const r = drawPlate(id);
+  const r = drawPlate(id, 0, S.set.plateCountry);
   rolling = true; skipReel = false;
+  renderPlateCountry();
+  if (tab === "buy") $("plateConsole")?.scrollIntoView({ block: "start" });
   Snd.whoosh();
   $("resolveRow").style.display = "none";
   rarityRoll(r, () => {                             // сначала рулетка редкостей, потом печать самого номера
@@ -598,7 +624,7 @@ function rarityRoll(r, done) {
 }
 function playReel(r, done) {
   const cells = [...$("plateBox").querySelectorAll(".c")];
-  const finals = [r.l1, r.d[0], r.d[1], r.d[2], r.l23[0], r.l23[1], r.reg];
+  const finals = r.country ? cells.map(cell => cell.textContent) : [r.l1, r.d[0], r.d[1], r.d[2], r.l23[0], r.l23[1], r.reg];
   const isDigit = i => i >= 1 && i <= 3;
   const stops = cells.map((_, i) => 300 + i * 160 + (r.tier >= 3 && i >= 4 ? (i - 3) * 300 : 0) + (r.tier >= 4 && i === 6 ? 500 : 0));
   const t0 = performance.now(); let stopped = 0, n = 0;
@@ -608,6 +634,8 @@ function playReel(r, done) {
     cells.forEach((c, i) => {
       if (c.dataset.s) return;
       if (skipReel || t >= stops[i]) { c.textContent = finals[i]; c.dataset.s = 1; c.classList.add("stop"); Snd.thunk(stopped++); }
+      else if (r.country) c.textContent = c.dataset.reel === "region" ? pick(foreignRegions(r.country))
+        : c.dataset.reel === "digit" ? String(rnd(10)) : pick(FOREIGN_LETTERS);
       else c.textContent = i === 6 ? pick([...NORMAL_REG, ...ELITE_REG]) : isDigit(i) ? String(rnd(10)) : pick(LETTERS);
     });
     if (stopped < cells.length) {
@@ -673,7 +701,9 @@ const mergeTiers = () => { const r = []; for (let t = 0; t < TOP; t++) if (freeO
 function mergeTake(t) {                                 // без анимации: убрать три номера, положить новый
   const src = freeOf(t).sort((a, b) => a.id - b.id).slice(0, MERGE_NEED[t]), ids = src.map(p => p.id);
   S.plates = S.plates.filter(p => !ids.includes(p.id));
-  const r = makePlate(t + 1); r.merged = true;
+  const same = src[0].country || "ru";
+  const country = src.every(p => (p.country || "ru") === same) ? same : S.set.plateCountry;
+  const r = makePlate(t + 1, country); r.merged = true;
   S.plates.push(r); markFound(r); S.merges++; S.mergeBest = Math.max(S.mergeBest, r.tier); addXp(XP_TIER[r.tier]);
   if (S.merges === 1) Platform.track("merge_first");
   return { r, src, tier: r.tier };
@@ -711,30 +741,162 @@ function renderMergeBar() {                             // под табло: п
   el.style.display = h ? "" : "none";
   if (el._h !== h) { el._h = h; el.innerHTML = h; }    // без лишней перерисовки, чтобы не терять нажатия
 }
-function buyMany(id) {
-  if (rolling) return;
-  const c = Math.round(packPrice(id) * 9.5);
+const PLATE_BATCH_COUNTS = [2, 5, 10];
+const batchPackPrice = (id, count, unit = packPrice(id)) => Math.round(unit * (id === "basic" && count === 10 ? 9.5 : count));
+let skipPlateBatch = null, plateBatchState = null;
+function buyMany(id, count) {
+  const pack = PACKS[id];
+  if (rolling || !pack || !PLATE_BATCH_COUNTS.includes(count)) return;
+  if (S.lvl < pack.lvl) return toast(L("Откроется на уровне {0}", pack.lvl));
+  if (!hasRoomForPlates(count)) return;
+  const c = batchPackPrice(id, count);
   if (S.coins < c) { Snd.err(); return toast(L("Нужно {0}", fmt(c))); }
   ac(); Mus.start();
   if (pending) resolvePending(false);
-  S.coins -= c; S.bought += 10; addXp(PACKS[id].xp * 10);
-  const res = []; drawBatch = res; for (let i = 0; i < 10; i++) res.push(drawPlate(id));
-  if (!res.some(r => r.tier >= 1)) { const k = drawPlate(id, 1); res[9] = k; }
-  drawBatch = [];
-  let soldSum = 0, soldN = 0, kept = 0, best = 0;
-  res.forEach(r => {
+  rolling = true;
+  S.coins -= c; S.bought += count; addXp(pack.xp * count);
+  const country = S.set.plateCountry;
+  const res = [];
+  drawBatch = res;
+  try {
+    for (let i = 0; i < count; i++) {
+      const guaranteed = id === "basic" && count === 10 && i === count - 1 && res.every(r => r.tier === 0);
+      res.push(drawPlate(id, guaranteed ? 1 : 0, country));
+    }
+  } finally { drawBatch = []; }
+  const batch = { name: pack.name, entries: [], soldSum: 0, ready: false };
+  let best = 0;
+  for (const r of res) {
     markFound(r); S.tc[r.tier]++; best = Math.max(best, r.tier); addXp(XP_TIER[r.tier]);
-    if (r.tier <= S.set.auto && !isLocked(r)) { const v = sellVal(r); gain(v); S.sold++; soldSum += v; soldN++; } else { keepPlate(r); kept++; }
-  });
-  if (res.some(r => r.tier >= 3)) S.pity = 0;
-  const chips = [...res].sort((a, b) => b.tier - a.tier).map(r => plateHTML(r, "mini")).join("");
-  const summary = () => openModal(`<h2>${L("Десяток бланков!")}</h2><div class="grid">${chips}</div>
-    <p style="font-size:13px;color:#8d99b3">${L("Продано: {0} шт. (+{1}) · В гараж: {2}", soldN, fmt(soldSum), kept)}</p>
-    <button class="btn" data-act="closeModal">${L("Класс!")}</button>`);
-  const col = TIERS[best].color, bestPlate = res.filter(r => r.tier === best)[0];
-  if (best >= 3) jackpot(bestPlate, { then: summary });          // сначала сцена джекпота, потом итог десятки
-  else { Snd.win(best); [0, 1, 2, 3, 4, 5].forEach(i => setTimeout(() => Snd.thunk(i), i * 70)); summary(); if (best >= 2) { fx.confetti(60 + best * 20); vignette(col); } }
+    let status = "", soldFor = 0;
+    if (r.tier <= S.set.auto && !isLocked(r)) {
+      soldFor = sellVal(r); gain(soldFor); S.sold++; batch.soldSum += soldFor; status = "sold";
+    } else keepPlate(r);
+    batch.entries.push({ plate: r, status, soldFor });
+  }
+  if (best >= 3) S.pity = 0;
+  plateBatchState = batch;
   updatePity(); renderPacks(); checkAch(); save();
+  spinPlateBatch(res, pack.name, () => {
+    if (plateBatchState !== batch) return;
+    batch.ready = true;
+    celebrateLegend(best);
+    Snd.win(best);
+    if (best >= 2) { fx.confetti(60 + best * 20); vignette(TIERS[best].color); }
+    showPlateBatch(batch.name, L("Номера выпали · {0}", count),
+      batch.entries.map((entry, i) => plateBatchTile(entry.plate, plateBatchActions(entry), i)).join(""),
+      `<p class="plate-batch-summary" id="plateBatchSummary" role="status">${plateBatchSummary(batch)}</p>
+        <button type="button" class="btn green" data-act="closeModal">${L("Готово · остальные в гараж")}</button>`);
+  });
+}
+function plateBatchSummary(batch) {
+  const sold = batch.entries.filter(entry => entry.status === "sold").length;
+  return L("Продано: {0} шт. (+{1}) · В гараж: {2}", sold, fmt(batch.soldSum), batch.entries.length - sold);
+}
+function plateBatchActions({plate, status, soldFor}) {
+  if (status) {
+    const sold = status === "sold";
+    return `<span class="plate-batch-status ${status}"><i aria-hidden="true">${sold ? "↑" : "✓"}</i>${L(sold ? "Продано" : "В гараже")}${sold ? ` <b>+${fmt(soldFor)} 💰</b>` : ""}</span>`;
+  }
+  const quote = sellVal(plate);
+  return `<button type="button" class="btn green sm" data-act="plateBatchKeep" data-id="${plate.id}">${L("В гараж")}</button>
+    <button type="button" class="btn alt sm plate-batch-sell" data-act="plateBatchSell" data-id="${plate.id}" data-quote="${quote}">${L("Продать за {0}", fmt(quote))}</button>`;
+}
+function decidePlateBatch(id, button, sell) {
+  const batch = plateBatchState;
+  const entry = batch?.ready && batch.entries.find(item => item.plate.id === id);
+  if (!entry || entry.status) return;
+  const actions = button.closest(".plate-batch-actions");
+  if (sell) {
+    const plate = S.plates.find(p => p.id === id);
+    if (!plate) return;
+    const price = sellVal(plate);
+    if (price !== +button.dataset.quote) {
+      button.dataset.quote = price;
+      button.textContent = L("Продать за {0}", fmt(price));
+      toast(L("Цена изменилась"));
+      return;
+    }
+    S.plates = S.plates.filter(p => p.id !== id);
+    gain(price); S.sold++; batch.soldSum += price; Snd.sell();
+    entry.status = "sold";
+    entry.soldFor = price;
+    save(); renderHeader();
+  } else {
+    entry.status = "kept";
+    Snd.keep();
+  }
+  if (actions) {
+    actions.innerHTML = plateBatchActions(entry);
+    actions.closest(".plate-batch-tile").classList.add("plate-batch-decided");
+  }
+  $("plateBatchSummary").textContent = plateBatchSummary(batch);
+  $("mbox").querySelector("footer button")?.focus({ preventScroll: true });
+}
+function plateBatchTile(plate, actions = "", index = 0) {
+  const tier = TIERS[plate.tier];
+  const reveal = actions ? `;--batch-enter:${index * 24}ms` : "";
+  return `<div class="plate-batch-tile${actions && plate.tier >= 3 ? " plate-batch-prize" : ""}" style="--batch-color:${tier.color}${reveal}">
+    ${plateHTML({ ...plate, tier: 0 }, "mini")}<small>${tier.name}</small>${actions ? `<div class="plate-batch-actions">${actions}</div>` : ""}</div>`;
+}
+function showPlateBatch(name, title, cards, footer, spinning = false) {
+  const box = $("mbox");
+  const live = !spinning && !$("modal").classList.contains("hidden") && box.querySelector(".plate-batch-spinning");
+  if (live) {
+    live.classList.replace("plate-batch-spinning", "plate-batch-results");
+    live.querySelector("h2").textContent = title;
+    live.querySelector(".plate-batch-grid").innerHTML = cards;
+    live.querySelector("footer").innerHTML = footer;
+  } else {
+    openModal(`<section class="plate-batch ${spinning ? "plate-batch-spinning" : "plate-batch-results"}" aria-labelledby="plateBatchTitle">
+      <header><h2 id="plateBatchTitle">${title}</h2><small>${name}</small></header>
+      <div class="plate-batch-grid">${cards}</div><footer>${footer}</footer>
+    </section>`, true);
+    box.scrollTop = 0;
+  }
+  box.querySelector(".plate-batch footer button").focus({ preventScroll: true });
+}
+function spinPlateBatch(plates, name, done) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !Element.prototype.animate) {
+    done();
+    return;
+  }
+  const winIndex = 12, lead = 160, duration = 2580, landing = .85;
+  const landAt = lead + duration * landing;
+  const reels = plates.map((win, index) => {
+    const tiles = Array.from({ length: 16 }, (_, i) => {
+      if (i === winIndex) return plateBatchTile(win);
+      const tier = pick([0, 0, 0, 1, 1, 2, 2, 3, 4, 5]);
+      const preview = win.country ? foreignCombination(win.country, tier) : build(tier);
+      return plateBatchTile({ ...preview, tier });
+    });
+    return `<div class="plate-batch-reel" aria-hidden="true" style="--batch-enter:${index * 12}ms;--batch-land:${landAt}ms;--batch-color:${TIERS[win.tier].color}">
+      <div class="plate-batch-strip">${tiles.join("")}</div><i class="plate-batch-light"></i></div>`;
+  });
+  showPlateBatch(name, L("Открываем {0} бланков", plates.length), reels.join(""),
+    `<button type="button" class="btn alt" data-act="skipPlateBatch">${L("Пропустить ⏩")}</button>`, true);
+  Snd.whoosh();
+  const scene = $("mbox").querySelector(".plate-batch-spinning");
+  scene.style.setProperty("--batch-duration", `${lead + duration}ms`);
+  const strips = [...scene.querySelectorAll(".plate-batch-strip")];
+  const stops = strips.map(strip => {
+    const tile = strip.children[winIndex];
+    return strip.parentElement.clientWidth / 2 - tile.offsetLeft - tile.offsetWidth / 2;
+  });
+  const animations = strips.map((strip, i) => {
+    const target = stops[i], stop = `translateX(${target}px)`;
+    return strip.animate([
+      { transform: "translateX(0)", easing: "cubic-bezier(.1,.64,.14,1)" },
+      { transform: `translateX(${target - 5}px)`, offset: landing, easing: "ease-out" },
+      { transform: stop, offset: .93 }, { transform: stop }
+    ], { duration, delay: lead, fill: "both" });
+  });
+  const skip = () => animations.forEach(animation => animation.finish());
+  skipPlateBatch = skip;
+  Promise.allSettled(animations.map(animation => animation.finished)).then(() => {
+    if (skipPlateBatch === skip) skipPlateBatch = null;
+    done();
+  });
 }
 
 // ===================== КИНО-СЦЕНЫ: джекпот, переезд, уровень, достижения =====================
@@ -743,13 +905,12 @@ let jpState = null;
 const cinemaQueue = [];
 function tierChanceText(r) {
   if (!r.pack || !PACKS[r.pack]) return "";
-  const ws = packWeights(r.pack), sum = ws.reduce((a, b) => a + b, 0), pc = ws[r.tier] / sum * 100;
+  const pc = plateDropOdds(r.pack, !!r.country).tiers[r.tier];
   return pc > 0 ? L("Шанс выпадения: {0}% — в среднем 1 из {1}", pctStr(pc), fmt(Math.round(100 / pc))) : "";
 }
 function jackpot(r, opts = {}) {                         // выпал блатной, легенда или суперлегенда: праздничная сцена (рулетка уже была при покупке)
   const t = r.tier, legend = t >= 4, sup = t === 5;
-  if (legend) { Platform.happytime(); Platform.track(sup ? "superlegend" : "legend"); }
-  if (legend && window.BgCity) BgCity.event("legend");     // на фоне по дороге проносится кортеж с мигалками
+  celebrateLegend(t);
   cinema({
     color: TIERS[t].color, big: legend, bg: sup ? "#06243a" : undefined, cls: sup ? "super" : "",
     top: r.sk ? L("Особый номер…") : sup ? L("Такого не бывает…") : legend ? L("Что-то невероятное…") : L("Что же там внутри…"),
@@ -758,6 +919,12 @@ function jackpot(r, opts = {}) {                         // выпал блат�
     x: L("в {0} раз дороже обычного номера", fmt(Math.round(r.val / TIERS[0].val))), sub: r.sk ? L("{0} Особые номера выпадают примерно 1 раз из {1} бланков", SPECIAL[r.sk].ico, fmt(Math.round(1 / Math.max(1e-6, specChance(r.pack || "basic"))))) : tierChanceText(r), then: opts.then,
     share: Platform.canShare ? r : null                  // Telegram: «похвастаться» прямо с праздничного экрана
   });
+}
+function celebrateLegend(tier) {
+  if (tier < 4) return;
+  Platform.happytime();
+  Platform.track(tier === 5 ? "superlegend" : "legend");
+  if (window.BgCity) BgCity.event("legend");
 }
 function enqueueCinema(cfg) { cinemaQueue.push(cfg); }   // сцена покажется, когда игрок не занят (нет анимаций, окон, мини-игры)
 setInterval(() => {
@@ -891,24 +1058,54 @@ function renderHeader() {
 }
 
 // ===================== ВКЛАДКА «НОМЕРА»: паки, шансы =====================
+function plateDropOdds(packId, foreign) {
+  const weights = packWeights(packId), total = weights.reduce((sum, weight) => sum + weight, 0);
+  const special = S.drawn >= 10 ? specChance(packId) : 0;
+  return {
+    tiers: weights.map((weight, tier) => 100 * (weight / total * (1 - special) + (foreign && tier === 4 ? special : 0))),
+    special: foreign ? 0 : special * 100
+  };
+}
+function plateOddsChart({tiers, special}) {
+  const rows = TIERS.map(({name, color}, i) => ({name, color, chance: tiers[i]}));
+  if (special) rows.push({name: L("Особые"), color: "#f5a4d6", chance: special});
+  return `<div class="plate-odds-chart">
+    <div class="plate-odds-scale" aria-hidden="true">${[0, 25, 50, 75, 100].map(n => `<span>${n}%</span>`).join("")}</div>
+    <ul class="plate-odds-rows">${rows.map(({name, color, chance}) =>
+      `<li style="--odds-color:${color};--odds-width:${chance}%">
+        <span class="plate-odds-name">${name}</span><div class="plate-odds-track" aria-hidden="true"><i></i></div>
+        <strong>${chance.toLocaleString(I18N.loc, { maximumFractionDigits: chance >= 1 ? 1 : 3 })}%</strong>
+      </li>`
+    ).join("")}</ul>
+  </div>`;
+}
 function renderPacks() {
-  let h = "";
+  renderPlateCountry();
+  const primary = $("primaryPack");
+  const foreign = S.set.plateCountry !== "ru";
+  const currentOdds = plateDropOdds("basic", foreign);
+  let h = "", primaryHTML = "";
   for (const id in PACKS) {
     const P = PACKS[id], locked = S.lvl < P.lvl, c = packPrice(id);
-    const ws = packWeights(id);
-    const sum = ws.reduce((a, b) => a + b, 0), blat = ((ws[3] + ws[4]) / sum * 100);
-    h += `<div class="pack ${locked ? "locked" : ""}"><div class="pi">${P.icon}</div>
-      <div class="pt"><b>${P.name}</b><small>${locked ? L("🔒 Откроется на уровне {0}", P.lvl) : L("Шанс блатного+: {0}%", blat.toFixed(blat < 10 ? 1 : 0))}${!locked && c > Math.round(P.price * blankMultiplier()) ? " · " + L("📈 цена растёт с доходом") : ""}</small></div>
-      <div class="btns"><button class="btn sm ${id === "basic" && S.drawn === 0 ? "ready" : ""}" data-act="buy" data-pack="${id}" data-cost="${c}" ${locked ? "disabled" : ""}>${fmt(c)} 💰</button>
-      ${id === "basic" && !locked ? `<button class="btn sm alt" data-act="buy10" data-pack="${id}" data-cost="${Math.round(c * 9.5)}">×10 · ${fmt(Math.round(c * 9.5))}</button>` : ""}</div></div>`;
+    const odds = id === "basic" ? currentOdds : plateDropOdds(id, foreign);
+    const blat = odds.tiers.slice(3).reduce((sum, chance) => sum + chance, odds.special);
+    const options = locked ? "" : `<div class="plate-pack-options">${PLATE_BATCH_COUNTS.map(count => {
+      const cost = batchPackPrice(id, count, c);
+      return `<button type="button" class="btn sm alt" data-act="buyBatch" data-pack="${id}" data-plate-count="${count}" data-cost="${cost}"><b>×${count}</b><small>${fmt(cost)} 💰</small></button>`;
+    }).join("")}</div><small class="plate-space-note" data-plate-space hidden></small>`;
+    const card = `<div class="pack plate-pack pack-${id} ${locked ? "locked" : ""}">
+      <div class="plate-pack-head"><div class="pi" aria-hidden="true">${id === "ny" ? P.icon : '<span class="pack-plate-icon"></span>'}</div>
+        <div class="pt"><b>${P.name}</b><small>${locked ? L("🔒 Откроется на уровне {0}", P.lvl) : L("Шанс блатного+: {0}%", blat.toFixed(blat < 10 ? 1 : 0))}${!locked && c > Math.round(P.price * blankMultiplier()) ? " · " + L("📈 цена растёт с доходом") : ""}</small></div>
+        <div class="btns"><button type="button" class="btn sm ${id === "basic" && S.drawn === 0 ? "ready" : ""}" data-act="buy" data-pack="${id}" data-plate-count="1" data-cost="${c}" ${locked ? "disabled" : ""}>${fmt(c)} 💰</button></div>
+      </div>${options}</div>`;
+    if (id === "basic" && primary) primaryHTML = card;
+    else h += card;
   }
-  h += `<button class="btn sm alt catbtn" data-act="catalog">${L("📊 Каталог шансов — какие номера и как часто")}</button>`;
+  if (!$("plateChances")) h += `<button class="btn sm alt catbtn" data-act="catalog">${L("📊 Каталог шансов — какие номера и как часто")}</button>`;
+  if (primary) primary.innerHTML = primaryHTML;
   $("packs").innerHTML = h; refreshDisabled();
-  let o = "";
-  const w = packWeights("basic");
-  const sum = w.reduce((a, b) => a + b, 0);
-  TIERS.forEach((t, i) => { const pc = w[i] / sum * 100; o += `<div class="orow"><span style="color:${t.color}"><b>${t.name}</b> · ${L("продажа {0}", fmt(t.val))}</span><span style="text-align:right">${pctStr(pc)}%</span><div class="ob"><i style="width:${Math.max(pc, 1)}%;background:${t.color}"></i></div></div>`; });
-  $("odds").innerHTML = o;
+  const chart = plateOddsChart(currentOdds);
+  if ($("odds")._html !== chart) { $("odds").innerHTML = chart; $("odds")._html = chart; }
   $("btnTaxi").textContent = L("🚕 Таксовать +{0}", fmt(taxiTap()));
   syncAdButtons(); renderMergeBar();
 }
@@ -926,7 +1123,21 @@ function syncAdButtons() {
 // вкладки открываются по мере роста, чтобы новичок не тонул в кнопках
 function syncNav() { const b = document.querySelector('nav button[data-tab="orders"]'); if (b) b.classList.toggle("hidden", !ordersOpen()); }
 function refreshDisabled() {
-  document.querySelectorAll("[data-cost]").forEach(b => { const lockedPack = b.dataset.pack && S.lvl < PACKS[b.dataset.pack].lvl; b.disabled = lockedPack || S.coins < +b.dataset.cost; });
+  const free = freePlateSlots();
+  document.querySelectorAll("[data-cost]").forEach(button => {
+    const pack = button.dataset.pack && PACKS[button.dataset.pack], count = Number(button.dataset.plateCount);
+    const locked = pack && S.lvl < pack.lvl, noRoom = !locked && count > free;
+    button.disabled = !!(locked || noRoom || S.coins < +button.dataset.cost);
+    if (count) {
+      button.classList.toggle("no-plate-space", noRoom);
+      button.title = noRoom ? L("Свободно мест: {0}. Для открытия нужно: {1}.", free, count) : "";
+    }
+  });
+  document.querySelectorAll("[data-plate-space]").forEach(note => {
+    note.hidden = free >= PLATE_BATCH_COUNTS.at(-1);
+    const text = L("Свободно мест: {0}", free);
+    if (note.textContent !== text) note.textContent = text;
+  });
 }
 
 // ===================== ТАКСИ =====================
@@ -948,8 +1159,9 @@ let gQ = "", gTier = "all", gSort = "val", gSel = null;
 const normQ = s => String(s || "").toUpperCase().replace(/\s/g, "").replace(/RUS$/, "").replace(/[ABEKMHOPCTYX]/g, c => LAT2CYR[c]);
 function garageFiltered() {
   const q = normQ(gQ), mask = /[*?]/.test(q) ? parseMask(q) : null;
-  const ok = p => (gTier === "all" || (gTier === "lock" ? isLocked(p) : gTier === "combo" ? isCombo(p) : gTier === "spec" ? !!p.sk : p.tier === +gTier))
-    && (!q || (mask ? maskMatch(mask, p) : (p.l1 + p.d + p.l23 + p.reg).includes(q) || (p.l1 + p.d + p.l23).includes(q)));
+  const search = q.replace(/-/g, "");
+  const ok = p => (gTier === "all" || (gTier === "lock" ? isLocked(p) : gTier === "combo" ? isCombo(p) : gTier === "spec" ? !!p.sk : gTier === p.country || p.tier === +gTier))
+    && (!search || (mask ? !p.country && maskMatch(mask, p) : normQ(plateStr(p)).replace(/-/g, "").includes(search)));
   const sorts = { val: (a, b) => b.val - a.val || b.id - a.id, cheap: (a, b) => a.val - b.val || a.id - b.id, new: (a, b) => b.id - a.id, old: (a, b) => a.id - b.id, reg: (a, b) => +a.reg - +b.reg || b.val - a.val };
   return S.plates.filter(ok).sort(sorts[gSort] || sorts.val);
 }
@@ -1010,7 +1222,7 @@ function renderGarage() {
   const chip = (v, label, c, col) => c || v === "all" || gTier === v ? `<button class="chip ${gTier === v ? "on" : ""}" data-act="gTier" data-v="${v}" ${col ? `style="--cc:${col}"` : ""}>${label} <i>${c}</i></button>` : "";
   h += `<div class="gtools" id="gtools"><h3>${L("🚘 Мои номера")} <small id="gcount"></small></h3>
     <div class="gsearch"><input id="gQ" value="${escapeHTML(gQ)}" placeholder="${L("🔍 777, 77, АМР или А***АА")}" autocomplete="off"><select id="gSort">${[["val", "Дороже"], ["cheap", "Дешевле"], ["new", "Новые"], ["old", "Старые"], ["reg", "По региону"]].map(([v, n]) => `<option value="${v}" ${gSort === v ? "selected" : ""}>${L(n)}</option>`).join("")}</select></div>
-    <div class="chips gchips">${chip("all", L("Все"), S.plates.length)}${TIERS.map((tr, i) => chip(String(i), tr.name, cntT(i), tr.color)).join("")}${chip("lock", "🔒", locked)}${chip("combo", L("🎯 Цифры = регион"), combos)}${chip("spec", L("✨ Особые"), S.plates.filter(p => p.sk).length)}</div>
+    <div class="chips gchips">${chip("all", L("Все"), S.plates.length)}${TIERS.map((tr, i) => chip(String(i), tr.name, cntT(i), tr.color)).join("")}${Object.entries(FOREIGN_ALBUM).map(([id, country]) => chip(id, L(country.name), S.plates.filter(p => p.country === id).length)).join("")}${chip("lock", "🔒", locked)}${chip("combo", L("🎯 Цифры = регион"), combos)}${chip("spec", L("✨ Особые"), S.plates.filter(p => p.sk).length)}</div>
     ${gSel ? "" : `<button class="btn sm alt gselbtn" data-act="gSelMode">${L("☑ Выбрать несколько")}</button>`}</div>
     <div id="gselbar" class="gselbar" style="display:none"></div><div id="glist"></div>`;
   $("tab-garage").innerHTML = h;
@@ -1369,9 +1581,9 @@ function chanceLabel(ch) {
   const r = p < 5 ? ["очень низкий", "#ff3d3d"] : p < 20 ? ["низкий", "#ff8a3c"] : p < 45 ? ["средний", "#ffd23f"] : p < 70 ? ["высокий", "#9be34a"] : ["очень высокий", "#43e07a"];
   return [L(r[0]), r[1]];
 }
-function makePlate(tier) {
+function makePlate(tier, country = "ru") {
   const [p, c] = buildFree(tier, heldKeys());
-  return { id: S.nid++, l1: p.l1, d: p.d, l23: p.l23, reg: p.reg, tier: c, val: plateValue(p, c), got: Date.now() };
+  return localizePlate({ id: S.nid++, ...p, tier: c, val: plateValue(p, c), got: Date.now() }, country);
 }
 function genLots() {                                     // цели для улучшения: 11 номеров разной цены
   const lots = [];
@@ -1379,7 +1591,7 @@ function genLots() {                                     // цели для ул
   // но если в гараже уже есть номер нужной редкости, цель на ступень выше доступна сразу — иначе его некуда улучшать
   const has = t => S.plates.some(p => p.tier >= t);
   [[1, S.lvl >= 4 ? 3 : 5], [2, S.lvl >= 4 ? 3 : 5], [3, S.lvl >= 4 || has(2) ? 3 : 0], [4, S.lvl >= 10 || has(3) ? 2 : 0]].forEach(([tier, n]) => {
-    for (let i = 0; i < n; i++) { const p = makePlate(tier); p.val = Math.round(TIERS[tier].val * (0.8 + Math.random() * 0.6)); lots.push({ id: S.nid++, plate: p, val: p.val }); }
+    for (let i = 0; i < n; i++) { const p = makePlate(tier, S.set.plateCountry); p.val = Math.round(TIERS[tier].val * (0.8 + Math.random() * 0.6)); lots.push({ id: S.nid++, plate: p, val: p.val }); }
   });
   S.forge.lots = lots.sort((a, b) => a.val - b.val); S.forge.lotsAt = Date.now() + 300000;
   if (!curLot()) S.forge.target = null;
@@ -1605,6 +1817,11 @@ function albumLabel(k) {
   return t === "l" ? v + "…" + v + v : t === "g" ? "А" + v + "МР" : t === "c" ? v.padStart(3, "0") + "·" + v : v;
 }
 function albumAdd(p, silent) {
+  if (p.country) {
+    const key = foreignPlateKey(p.country, p.reg);
+    if (!foreignPlate(p.country, p.reg)) S.album.foreign.plates[key] = p.d + " " + p.l23;
+    return;
+  }
   const before = albumReady();
   for (const k of albumKeys(p)) {
     const pg = ALBUM.find(x => x.k.includes(k));
@@ -1629,6 +1846,7 @@ function openAlbum(pgId) {
       ${got ? "✅" : `<button class="btn sm ${can ? "green ready" : "alt"}" data-act="albumClaim" data-p="${pg.id}" data-s="${st}" ${can ? "" : "disabled"}>${can ? L("Забрать") : have + "/" + need}</button>`}</div>`;
   };
   openModal(`<h2>${L("📒 Альбом номеров")} <small>${albumCount()}/${ALBUM_TOTAL}</small></h2>
+    ${albumCountryTabs("ru")}
     <div class="atabs">${ALBUM.map(x => { const r = albumCan(x, 1) || albumCan(x, 2);
       return `<button class="btn sm ${x.id === pg.id ? "green" : "alt"} ${r ? "ready" : ""}" data-act="album" data-p="${x.id}">${x.ico} ${albumHave(x)}/${x.k.length}</button>`; }).join("")}</div>
     <h3 style="margin:8px 0 2px">${pg.ico} ${pg.n}</h3><p class="hint" style="margin:0 0 8px">${pg.hint}. ${L("Новые номера дают покупки, слияния и тюнинг.")}</p>
@@ -1654,11 +1872,125 @@ function albumBackfill() {
   for (const k of Object.keys(S.found)) if (/^[sdr]:/.test(k) && ALBUM.some(pg => pg.k.includes(k))) S.album.got[k] = 1;
 }
 
+// Региональные серии для иностранных бланков и страниц альбома.
+const FOREIGN_ALBUM = {
+  ua: {
+    name: "Украина", example: "AA", regions: {
+      AA: "Киев", AI: "Киевская область", AE: "Днепропетровская область", AX: "Харьковская область",
+      BH: "Одесская область", BC: "Львовская область", BO: "Тернопольская область", BK: "Ровненская область"
+    }
+  },
+  by: {
+    name: "Беларусь", example: "7", regions: {
+      1: "Брестская область", 2: "Витебская область", 3: "Гомельская область", 4: "Гродненская область",
+      5: "Минская область", 6: "Могилёвская область", 7: "Минск", 8: "Минск"
+    }
+  }
+};
+const FOREIGN_LETTERS = [..."ABCEHIKMOPTX"];
+const foreignPlateKey = (country, code) => country + ":" + code;
+const foreignRegions = country => Object.keys(FOREIGN_ALBUM[country].regions);
+function foreignDigits(tier) {
+  const a = String(1 + rnd(9)), b = pick([..."0123456789"].filter(d => d !== a));
+  if (tier === 5) return pick(["000" + a, a.repeat(4)]);
+  if (tier === 4) return a + "000";
+  if (tier === 3) return a + b + b + a;
+  if (tier === 2) return pick([a + a + b + b, a + b + a + b]);
+  const c = pick([..."0123456789"].filter(d => d !== a && d !== b));
+  if (tier === 1) return pick([a + a + b + c, b + a + a + c, b + c + a + a]);
+  return a + b + c + pick([..."0123456789"].filter(d => d !== a && d !== b && d !== c));
+}
+const foreignSeries = () => pick(FOREIGN_LETTERS) + pick(FOREIGN_LETTERS);
+function foreignCombination(country, tier, held) {
+  const regions = foreignRegions(country);
+  let plate;
+  do {
+    plate = { country, l1: "", d: foreignDigits(tier), l23: foreignSeries(), reg: pick(regions) };
+  } while (held?.has(plateKey(plate)));
+  return plate;
+}
+function localizePlate(plate, country) {
+  if (!Object.hasOwn(FOREIGN_ALBUM, country)) return plate;
+  Object.assign(plate, foreignCombination(country, plate.tier, heldKeys()));
+  delete plate.sk;
+  delete plate.x;
+  return plate;
+}
+function foreignPlate(country, code) {
+  const value = S.album.foreign.plates[foreignPlateKey(country, code)];
+  return typeof value === "string" && /^[0-9]{4} [ABCEHIKMOPTX]{2}$/.test(value) ? value : "";
+}
+function renderPlateCountry() {
+  const select = $("plateCountry");
+  if (!select) return;
+  select.value = S.set.plateCountry;
+  select.disabled = rolling;
+  if ($("plateConsole")) $("plateConsole").dataset.country = S.set.plateCountry;
+  if ($("plateChances")) $("plateChances").disabled = rolling;
+  select.setAttribute("aria-label", L("Страна номеров"));
+}
+$("plateCountry")?.addEventListener("change", event => {
+  const country = event.target.value;
+  if (rolling || (country !== "ru" && !Object.hasOwn(FOREIGN_ALBUM, country))) {
+    renderPlateCountry();
+    return;
+  }
+  if (pending) resolvePending(false);
+  S.set.plateCountry = country;
+  lastRevealed = null;
+  startStage();
+  renderPacks();
+  save();
+});
+function albumCountryTabs(active) {
+  return `<div class="album-countries" role="group" aria-label="${L("Страны альбома")}">
+    ${[["ru", "Россия"], ["ua", FOREIGN_ALBUM.ua.name], ["by", FOREIGN_ALBUM.by.name]].map(([id, name]) =>
+      `<button type="button" class="btn sm ${active === id ? "green" : "alt"}" aria-pressed="${active === id}" ${id === "ru" ? 'data-act="album"' : `data-act="foreignAlbum" data-country="${id}"`}>${L(name)}</button>`
+    ).join("")}
+  </div>`;
+}
+function foreignPlateHTML(p, cls) {
+  const cell = (value, type) => `<span class="c${type === "digit" ? "" : " L"}" data-reel="${type}">${escapeHTML(value)}</span>`;
+  const digits = [...p.d].map(d => cell(d, "digit")).join("");
+  const series = [...p.l23].map(letter => cell(letter, "letter")).join("");
+  const region = cell(p.reg, "region");
+  const body = p.country === "ua" ? `${region}<span class="country-gap"></span>${digits}<span class="country-gap"></span>${series}`
+    : `${digits}<span class="country-gap"></span>${series}<span aria-hidden="true">-</span>${region}`;
+  return `<div class="plate country-plate country-${p.country} p${p.tier} ${cls}"><span class="country-mark" aria-hidden="true"><i></i><b>${p.country.toUpperCase()}</b></span><div class="m">${body}</div></div>`;
+}
+function openForeignAlbum(country) {
+  if (!Object.hasOwn(FOREIGN_ALBUM, country)) return;
+  const info = FOREIGN_ALBUM[country], regions = Object.entries(info.regions);
+  let count = 0;
+  const entries = regions.map(([code, name]) => {
+    const value = foreignPlate(country, code);
+    const [d, l23] = value.split(" ");
+    if (value) count++;
+    return `<li class="foreign-slot${value ? " collected" : ""}">
+      ${value ? plateHTML({ country, reg: code, d, l23, tier: 0 }, "mini") : `<b class="foreign-code">${code}</b>`}
+      <small>${L(name)}</small>
+    </li>`;
+  }).join("");
+  openModal(`<div class="foreign-heading">
+    <h2>${L("📒 Альбом номеров")}</h2>
+    <button type="button" class="btn sm alt" data-act="closeModal" aria-label="${L("Закрыть")}">✕</button>
+  </div>
+    ${albumCountryTabs(country)}
+    <section class="foreign-page">
+      <h3>${L(info.name)} <small>${count}/${regions.length}</small></h3>
+      <ul class="foreign-grid">${entries}</ul>
+    </section>`);
+  const box = $("mbox");
+  box.scrollTop = 0;
+  box.querySelector('.album-countries [aria-pressed="true"]')?.focus({ preventScroll: true });
+}
+
 // ===================== ПОМОЩНИК И «ИЩУ НОМЕР» =====================
 // Помощник (апгрейд «🤖 Помощник») сам покупает бланки. Настройки: какой бланк, что сразу продавать, автослияние до нужной
 // редкости, запас денег, который он не тратит. «Ищу номер» — список желаемого (регион, цифры, серия, три буквы): такой номер
 // при любой покупке (своей или помощника), слиянии и подарке сразу запирается 🔒 — его не продаст и не сольёт никто.
-const plateStr = p => p.l1 + p.d + p.l23 + " " + p.reg;
+const plateStr = p => p.country === "ua" ? `${p.reg} ${p.d} ${p.l23}`
+  : p.country === "by" ? `${p.d} ${p.l23}-${p.reg}` : p.l1 + p.d + p.l23 + " " + p.reg;
 const WISH_KINDS = [["sp", "Особый номер (такси, полиция…)", ""], ["mask", "Маска — любой номер", "А***АА 77"], ["reg", "Регион", "77"], ["dig", "Цифры", "777"], ["ser", "Серия — 3 буквы", "АМР"], ["let", "Три одинаковые буквы", "А"], ["combo", "Цифры = регион (077 и 77)", ""]];
 // маска: 6 знаков номера (* — любой) и, по желанию, регион: «А***АА», «*777**», «Х***ХХ 77», «******199»
 function parseMask(s) {
@@ -1674,7 +2006,7 @@ function maskMatch(m, p) {
   return true;
 }
 const wishLabel = w => w.k === "sp" ? L("особый номер") : w.k === "mask" ? L("маска {0}", w.v) : w.k === "combo" ? L("цифры = регион") : w.k === "reg" ? L("регион {0}", w.v) + (REGION_NAME[w.v] ? " · " + L(REGION_NAME[w.v]) : "") : w.k === "dig" ? L("цифры {0}", w.v) : w.k === "ser" ? L("серия {0}", w.v) : L("буквы {0}", w.v + "…" + w.v + w.v);
-const wishMatch = (w, p) => w.k === "sp" ? !!p.sk : p.sk ? false : w.k === "mask" ? maskMatch(parseMask(w.v) || { num: "******", reg: "x" }, p) : w.k === "combo" ? isCombo(p) : w.k === "reg" ? p.reg === w.v : w.k === "dig" ? p.d === w.v : w.k === "ser" ? seriesOf(p) === w.v : p.l1 === w.v && p.l23 === w.v + w.v;
+const wishMatch = (w, p) => !p.country && (w.k === "sp" ? !!p.sk : p.sk ? false : w.k === "mask" ? maskMatch(parseMask(w.v) || { num: "******", reg: "x" }, p) : w.k === "combo" ? isCombo(p) : w.k === "reg" ? p.reg === w.v : w.k === "dig" ? p.d === w.v : w.k === "ser" ? seriesOf(p) === w.v : p.l1 === w.v && p.l23 === w.v + w.v);
 function wishCheck(p) {
   if (!S.bot.wish.length || p.wc) return;
   const w = S.bot.wish.find(x => wishMatch(x, p)); if (!w) return;
@@ -1685,7 +2017,7 @@ function wishCheck(p) {
 }
 const botEvery = () => 25 / (1 + 0.5 * up("bot"));
 const botPack = () => PACKS[S.bot.pack] && S.lvl >= PACKS[S.bot.pack].lvl ? S.bot.pack : "basic";
-function botLog(p, a) { S.bot.log.unshift({ p: [p.l1 + p.d + p.l23, p.reg, p.tier], a }); S.bot.log = S.bot.log.slice(0, 12); }
+function botLog(p, a) { S.bot.log.unshift({ p: packSnapPlate(p), a }); S.bot.log = S.bot.log.slice(0, 12); }
 function botBuy() {
   const pk = botPack(), c = packPrice(pk);
   if (S.coins - c < Math.max(c * 2, S.bot.reserve)) return;                 // запас денег не трогает
@@ -1873,12 +2205,15 @@ function rerollPlate(id, what) {
   S.coins -= cost; Platform.track("reroll_" + what);
   const old = Object.assign({}, p), oldTier = p.tier;
   const held = heldKeys(p);
+  const regions = p.country ? foreignRegions(p.country) : ALL_REG;
   for (let i = 0; i < 200; i++) {
-    if (what === "reg") { let r; do { r = pick(ALL_REG); } while (r === old.reg && ALL_REG.length > 1); p.reg = r; }
+    if (what === "reg") { let r; do { r = pick(regions); } while (r === old.reg && regions.length > 1); p.reg = r; }
+    else if (p.country) p.l23 = foreignSeries();
     else { p.l1 = pick(LETTERS); p.l23 = pick(LETTERS) + pick(LETTERS); }
     if (!held.has(plateKey(p))) break;
   }
-  p.tier = classify(p); p.val = plateValue(p, p.tier); delete p.wc; markFound(p);
+  if (!p.country) { p.tier = classify(p); p.val = plateValue(p, p.tier); }
+  delete p.wc; markFound(p);
   const up_ = p.tier > oldTier, down = p.tier < oldTier, col = TIERS[p.tier].color;
   openModal(`<h2>${what === "reg" ? L("🎲 Перебить регион") : L("🎲 Перебить буквы")}</h2>
     <div class="reroll"><div class="rr-old">${plateHTML(old, "small")}<small>${TIERS[oldTier].name} · ${fmt(old.val)}</small></div><div class="rr-arrow">➜</div>
@@ -1887,7 +2222,8 @@ function rerollPlate(id, what) {
   Snd.rise(0.8);
   let n = 0; const tick = setInterval(() => {
     const el = $("rrNew"); if (!el) return clearInterval(tick);
-    const fake = Object.assign({}, p, what === "reg" ? { reg: pick(ALL_REG) } : { l1: pick(LETTERS), l23: pick(LETTERS) + pick(LETTERS) }, { tier: 0 });
+    const fields = what === "reg" ? { reg: pick(regions) } : p.country ? { l23: foreignSeries() } : { l1: pick(LETTERS), l23: pick(LETTERS) + pick(LETTERS) };
+    const fake = { ...p, ...fields, tier: 0 };
     el.innerHTML = plateHTML(fake, ""); if (++n > 12) {
       clearInterval(tick); el.classList.remove("rolling"); el.innerHTML = plateHTML(p, "pop");
       $("rrTxt").innerHTML = `<b style="color:${col}">${TIERS[p.tier].name}</b> · ${fmt(p.val)} 💰 ${up_ ? "· " + L("редкость выросла!") : down ? "· " + L("редкость упала") : ""}`;
@@ -1901,21 +2237,31 @@ function rerollPlate(id, what) {
 
 // ----- каталог шансов: по каждому бланку — пример номера, шанс и цена каждой редкости и особых номеров
 const CAT_EX = [["К", "245", "УХ", "52"], ["В", "100", "ВВ", "116"], ["М", "777", "ОС", "50"], ["О", "555", "ОО", "199"], ["Е", "001", "КХ", "77"], ["А", "007", "МР", "97"]];
+const FOREIGN_EX = ["2458", "4911", "3388", "7007", "7000", "7777"];
 let catPack = "basic";
 function openCatalog(id) {
   if (id) catPack = id;
-  const P = PACKS[catPack], ws = packWeights(catPack), sum = ws.reduce((a, b) => a + b, 0), sp = specChance(catPack);
-  const tabs = Object.keys(PACKS).map(k => `<button class="btn sm ${k === catPack ? "green" : "alt"}" data-act="catalog" data-p="${k}">${PACKS[k].icon} ${PACKS[k].name.split(/[ -]/)[0]}</button>`).join("");
-  const rows = TIERS.map((t, i) => { const pc = ws[i] / sum * 100 * (1 - sp); if (pc <= 0) return "";
-    const e = CAT_EX[i], ex = { l1: e[0], d: e[1], l23: e[2], reg: e[3], tier: i };
+  const P = PACKS[catPack];
+  const country = S.set.plateCountry, foreign = FOREIGN_ALBUM[country];
+  const odds = plateDropOdds(catPack, !!foreign);
+  const tabs = Object.keys(PACKS).map(k => `<button class="btn sm ${k === catPack ? "green" : "alt"}" data-act="catalog" data-p="${k}" aria-pressed="${k === catPack}">${PACKS[k].name.split(/[ -]/)[0]}</button>`).join("");
+  const rows = TIERS.map((t, i) => { const pc = odds.tiers[i]; if (pc <= 0) return "";
+    const e = CAT_EX[i], ex = foreign ? { country, d: FOREIGN_EX[i], l23: "AB", reg: foreign.example, tier: i }
+      : { l1: e[0], d: e[1], l23: e[2], reg: e[3], tier: i };
     return `<div class="catrow" style="--cc:${t.color}">${plateHTML(ex, "small")}<div><b style="color:${t.color}">${t.name}</b><small>${L("цена {0}–{1} 💰", fmt(nice(t.val * 0.7)), fmt(nice(t.val * 3)))}</small></div><div class="catpc"><b>${pctStr(pc)}%</b><small>${L("1 из {0}", fmt(Math.max(1, Math.round(100 / pc))))}</small></div></div>`; }).join("");
-  const specRows = Object.keys(SPECIAL).map(k => { const s = SPECIAL[k], tot = Object.values(SPECIAL).reduce((a, x) => a + x.w, 0), pc = sp * s.w / tot * 100;
+  const specRows = !odds.special ? "" : Object.keys(SPECIAL).map(k => { const s = SPECIAL[k], tot = Object.values(SPECIAL).reduce((a, x) => a + x.w, 0), pc = odds.special * s.w / tot;
     const ex = { l1: "А", d: "123", l23: "ВС", reg: "77", sk: k, x: k === "diplo" ? "045" : "4", tier: 4 };
     return `<div class="catrow sp">${plateHTML(ex, "small")}<div><b>${s.ico} ${s.s || s.n}</b><small>${L("особый номер · ×{0} к цене легенды", s.m)}</small></div><div class="catpc"><b>${pctStr(pc)}%</b><small>${L("1 из {0}", fmt(Math.round(100 / pc)))}</small></div></div>`; }).join("");
-  openModal(`<h2>${L("📊 Каталог шансов")}</h2><div class="atabs">${tabs}</div>
-    <p class="hint">${P.icon} ${P.name} · ${fmt(packPrice(catPack))} 💰${S.lvl < P.lvl ? " · " + L("🔒 с {0} уровня", P.lvl) : ""}. ${L("Шансы уже с твоей удачей. Цена внутри редкости зависит от рисунка и региона.")}</p>
-    <div class="card catlist">${rows}</div><h3>${L("✨ Особые номера")}</h3><div class="card catlist">${specRows}</div>
-    <button class="btn alt" data-act="closeModal">${L("Закрыть")}</button>`);
+  openModal(`<div class="plate-catalog">
+    <h2>${L("Шансы выпадения")}</h2><div class="plate-catalog-tabs">${tabs}</div>
+    <div class="plate-catalog-pack"><strong>${P.name}</strong><span>${fmt(packPrice(catPack))} 💰</span></div>
+    ${S.lvl < P.lvl ? `<p class="hint">${L("🔒 с {0} уровня", P.lvl)}</p>` : ""}
+    ${plateOddsChart(odds)}
+    <p class="hint">${L("Шансы с учётом удачи. Подарки и гарантированные номера идут отдельно.")}</p>
+    <details class="odds"><summary>${L("Примеры номеров и цены")}</summary><div class="catlist">${rows}</div>
+      ${specRows ? `<h3>${L("✨ Особые номера")}</h3><div class="catlist">${specRows}</div>` : ""}
+    </details>
+    <button class="btn alt" data-act="closeModal">${L("Закрыть")}</button></div>`);
 }
 
 // ===================== ОФОРМЛЕНИЕ: РАМКИ НОМЕРА, ЭФФЕКТЫ, ИНТЕРЬЕР ГАРАЖА =====================
@@ -2162,7 +2508,7 @@ function tutGo(n) {
   S.tut = n >= TUT.length ? -1 : n; Tut.base = S.taxis; Tut.txt = "";
   if (S.tut === -1) {
     Platform.track(n === -1 ? "tut_skip" : "tut_done");
-    syncAdButtons();
+    renderPacks();
   } else if (n > 0) Platform.track("tut_" + n);
   save(); tutHide(); renderGoal(); renderSubs();
   if (completed && hasFeaturedShop() && starterOn()) {
@@ -2313,7 +2659,8 @@ function hashSeed(str) { let h = 2166136261; for (let i = 0; i < str.length; i++
 function seeded(seed) { let a = seed; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function plateInfo(p, canSell) {
   const r = seeded(hashSeed(p.l1 + p.d + p.l23 + p.reg)), pi = a => Math.floor(r() * a.length), pk = a => L(a[pi(a)]);
-  const ser = seriesOf(p), regRu = REGION_NAME[p.reg], regName = regRu ? L(regRu) : L("регион {0}", p.reg), year = 2004 + Math.floor(r() * 20), t = p.tier;
+  const ser = seriesOf(p), regRu = !p.country && REGION_NAME[p.reg], region = p.country ? FOREIGN_ALBUM[p.country].regions[p.reg] : regRu;
+  const regName = region ? L(region) : L("регион {0}", p.reg), year = 2004 + Math.floor(r() * 20), t = p.tier;
   const yr = n => Math.min(2026, year + n);
   const own = pk(OWNERS[t]), own2 = pk(OWNERS[Math.min(TOP, t + (r() < 0.5 ? 0 : 1))]), car = pk(CARS[t]), nick = pk(NICK[t]);
   const facts = [];
@@ -2336,7 +2683,7 @@ function plateInfo(p, canSell) {
   const pr = PACKS.basic.w[t], rum = [pk(RUMORS[t]), pk(RUMORS[t])];
   return `<h2 class="t${t}">${L(["Обычный номер", "Красивый номер", "Редкий номер", "Блатной номер", "Легендарный номер", "Суперлегендарный номер"][t])}</h2><div style="margin-bottom:4px"><b>${nick}</b></div>${plateHTML(p, "")}${p.bought ? `<p class="hint" style="margin:6px 0 0">${L("🏷 Оформлен в МРЭО на заказ за {0} 💰 — не идёт в альбом и коллекции", fmt(p.paid || 0))}</p>` : ""}
     <p style="font-size:12px;color:#8d99b3;margin:10px 0">${L("Цена {0} 💰 · доход +{1}/30 сек · шанс из обычного бланка ≈ {2}%", fmt(sellVal(p)), incStr(plateInc(p) * PAY_SEC), pctStr(pr))}</p>
-    ${(() => { if (p.sk) return ""; const m = p.val / TIERS[t].val, parts = patParts(p).parts.map(x => x[0]).filter(x => !/ПОЛНЫЙ/.test(x));
+    ${(() => { if (p.sk || p.country) return ""; const m = p.val / TIERS[t].val, parts = patParts(p).parts.map(x => x[0]).filter(x => !/ПОЛНЫЙ/.test(x));
       return Math.abs(m - 1) > 0.04 ? `<p class="patline">${m > 1 ? L("💎 Цена ×{0} к обычному «{1}»: {2}", m.toFixed(2), TIERS[t].name, parts.join(", ") || L("удачный рисунок")) : L("Цена ×{0} к обычному «{1}» — рисунок попроще", m.toFixed(2), TIERS[t].name)}</p>` : ""; })()}
     <div class="card" style="text-align:left"><h3>${L("🧾 О номере")}</h3>${facts.map(f => `<p style="margin:0 0 6px;font-size:13px;color:#cfd6e6">${f}</p>`).join("")}</div>
     <div class="card" style="text-align:left"><h3>${L("📖 Легенда номера")}</h3><p style="margin:0;font-size:13px;color:#cfd6e6">${legend}</p></div>
@@ -2373,6 +2720,13 @@ function closeModal() {
   if ($("vkOfflineReward") && !$("modal").classList.contains("hidden")) vkOffline = null;
   if ($("tgOfflineReward")) tgOffline = null;
   $("modal").classList.add("hidden"); modalLocked = false; if (miniRun) { miniRun.run = false; miniRun = null; }
+  if (plateBatchState) {
+    plateBatchState = null;
+    skipPlateBatch?.();
+    skipPlateBatch = null;
+    rolling = false;
+    renderPacks();
+  }
   if (dailyAfter) { dailyAfter = false; setTimeout(checkDaily, 400); }
   showVkWelcome();
   if (window.onModalClosedClubPromo) setTimeout(() => window.onModalClosedClubPromo(), 450);
@@ -2537,6 +2891,7 @@ function applyCloud(c, silent) {
   dispCoins = S.coins; lastTick = Date.now();
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
   if (S.forgePend) applyForge(true);
+  if (!rolling) { lastRevealed = null; startStage(); }
   refreshMarket(); ensureOrders(); renderAll(); renderGoal(); updatePity(); applyCity();
   if (!silent) toast(L("☁ Прогресс загружен"));
 }
@@ -3101,7 +3456,7 @@ function brag(p) {
   if (pending && pending.id === p.id) { resolvePending(false); toast(L("🚘 Номер в гараже — хвастайся!")); }
   save(); cloudFlush(true);
   const t = [L("обычный"), L("красивый"), L("редкий"), L("блатной"), L("ЛЕГЕНДАРНЫЙ"), L("СУПЕРЛЕГЕНДАРНЫЙ")][p.tier];
-  Platform.share(L("🚘 Я выбил {0} номер {1} в «Блатном номере»! Стоит {2} 💰. Сможешь круче?", t, p.l1 + p.d + p.l23 + " " + p.reg, fmt(p.val)));
+  Platform.share(L("🚘 Я выбил {0} номер {1} в «Блатном номере»! Стоит {2} 💰. Сможешь круче?", t, plateStr(p), fmt(p.val)));
 }
 
 // ----- рейтинг недели (только Telegram)
@@ -3145,16 +3500,26 @@ const pinPlates = () => S.prof.pins.map(id => S.plates.find(p => p.id === id)).f
 var tgName = "", myCode = "", reqsN = 0, profAck = false;   // var: updateMoreDot зовут и раньше этой строки
 const myName = () => S.prof.nick || tgName || L("Игрок");
 function profOut() { const f = frameOf(S.prof.frame); return { nick: S.prof.nick, ava: avaOk(S.prof.ava) ? S.prof.ava : "😎", frame: f.ok() ? f.id : "base", bio: S.prof.bio, vip: isVip() ? 1 : 0 }; }
+function packSnapPlate(p) {
+  const data = [p.l1 + p.d + p.l23, p.reg, p.tier];
+  if (p.country) data.push(p.country);
+  else if (p.sk) data.push(p.sk, p.x);
+  return data;
+}
 function garageSnap() {
   S.prof.pins = S.prof.pins.filter(id => S.plates.some(p => p.id === id));   // проданные и слитые номера сами открепляются
-  const pk = p => p.sk ? [p.l1 + p.d + p.l23, p.reg, p.tier, p.sk, p.x] : [p.l1 + p.d + p.l23, p.reg, p.tier];
-  const top = [...S.plates].sort((a, b) => b.val - a.val).slice(0, 15).map(pk);
+  const top = [...S.plates].sort((a, b) => b.val - a.val).slice(0, 15).map(packSnapPlate);
   const clubOn = (S.paid?.clubUntil || 0) > Date.now() || ((location.hostname === "127.0.0.1" || location.hostname === "localhost") && new URLSearchParams(location.search).get("demoClub") === "1");
-  return { p: top, pin: pinPlates().map(pk), n: S.plates.length, v: Math.round(garageVal()), inc: Math.round(income() * 10) / 10, lvl: S.lvl, al: albumCount(), t: S.title || "", pts: S.pts, tc: S.tc.slice(3), sets: setsDone(), mb: S.mergeBest, cos: { h: S.cos.hold, fx: S.cos.fx, gar: S.cos.gar, vip: isVip() ? 1 : 0, club: clubOn ? 1 : 0 } };
+  return { p: top, pin: pinPlates().map(packSnapPlate), n: S.plates.length, v: Math.round(garageVal()), inc: Math.round(income() * 10) / 10, lvl: S.lvl, al: albumCount(), t: S.title || "", pts: S.pts, tc: S.tc.slice(3), sets: setsDone(), mb: S.mergeBest, cos: { h: S.cos.hold, fx: S.cos.fx, gar: S.cos.gar, vip: isVip() ? 1 : 0, club: clubOn ? 1 : 0 } };
 }
 // номер из снимка (свой или чужой): только буквы номеров, цифры и известные виды — всё остальное заменяется «пустым» номером
 const SNAP_RE = /^[АВЕКМНОРСТУХ]\d{3}[АВЕКМНОРСТУХ]{2}$/;
 const snapPlate = a => {
+  if (Array.isArray(a) && Object.hasOwn(FOREIGN_ALBUM, a[3])
+    && /^\d{4}[ABCEHIKMOPTX]{2}$/.test(String(a[0])) && Object.hasOwn(FOREIGN_ALBUM[a[3]].regions, a[1])) {
+    const serial = String(a[0]);
+    return { country: a[3], l1: "", d: serial.slice(0, 4), l23: serial.slice(4), reg: String(a[1]), tier: clamp(Math.round(+a[2] || 0), 0, 5) };
+  }
   const ok = Array.isArray(a) && SNAP_RE.test(String(a[0])) && /^\d{2,3}$/.test(String(a[1]));
   if (!ok) return { l1: "А", d: "000", l23: "АА", reg: "00", tier: 0 };
   return { l1: a[0][0], d: a[0].slice(1, 4), l23: a[0].slice(4, 6), reg: String(a[1]), tier: clamp(Math.round(+a[2] || 0), 0, 5), sk: Object.prototype.hasOwnProperty.call(SPECIAL, a[3]) ? a[3] : undefined, x: /^\d{1,3}$/.test(String(a[4])) ? String(a[4]) : "0" };
@@ -3202,7 +3567,7 @@ let pfDraft = null;
 function pfSync() { if (!pfDraft) return; const n = $("pfNick"), b = $("pfBio"); if (n) pfDraft.nick = n.value; if (b) pfDraft.bio = b.value; }
 function openProfile() {
   if (!pfDraft) pfDraft = JSON.parse(JSON.stringify(S.prof));
-  const d = pfDraft, prev = profCardHTML({ name: d.nick.trim() || tgName || L("Игрок"), prof: d, lvl: S.lvl, g: Object.assign(garageSnap(), { pin: d.pins.map(id => S.plates.find(p => p.id === id)).filter(Boolean).map(p => [p.l1 + p.d + p.l23, p.reg, p.tier]) }), respect: refs.respect || 0 });
+  const d = pfDraft, prev = profCardHTML({ name: d.nick.trim() || tgName || L("Игрок"), prof: d, lvl: S.lvl, g: Object.assign(garageSnap(), { pin: d.pins.map(id => S.plates.find(p => p.id === id)).filter(Boolean).map(packSnapPlate) }), respect: refs.respect || 0 });
   const plates = [...S.plates].sort((a, b) => b.val - a.val).slice(0, 30), keep = [$("mbox").scrollTop, $("modal").scrollTop], again = !$("modal").classList.contains("hidden") && !!$("pfNick");
   setTimeout(() => { if (again) { $("mbox").scrollTop = keep[0]; $("modal").scrollTop = keep[1]; } }, 0);   // при выборе аватара/рамки окно не прыгает наверх
   openModal(`<h2>${L("👤 Мой профиль")}</h2>${prev}
@@ -3647,7 +4012,9 @@ function admCheat(k) {
 }
 // ===================== ДЕЛЕГИРОВАНИЕ КЛИКОВ =====================
 const ACTS = {
-  buy: d => buy(d.pack), buy10: d => buyMany(d.pack),
+  buy: d => buy(d.pack), buyBatch: d => buyMany(d.pack, +d.plateCount), skipPlateBatch: () => skipPlateBatch?.(),
+  plateBatchKeep: (d,e,el) => decidePlateBatch(+d.id, el, false),
+  plateBatchSell: (d,e,el) => decidePlateBatch(+d.id, el, true),
   sellPending: () => resolvePending(true), keepPending: () => resolvePending(false),
   subGo: d => subGo(d.k),
   gateGo: () => { Platform.openLink("https://t.me/blatnoynomer_tg"); Platform.track("gate_go"); }, gateCheck: () => gateCheck(true),
@@ -3743,6 +4110,7 @@ const ACTS = {
     });
   },
   album: d => openAlbum(d.p), albumClaim: d => albumClaim(d.p, +d.s),
+  foreignAlbum: d => openForeignAlbum(d.country),
   garageOf: d => d.top != null ? openGarageOf({ top: +d.top }, "top") : d.me ? openGarageOf({ uid: myUid }, "friends") : openGarageOf({ uid: +d.uid }, d.back || "friends"),
   garageBack: () => garageBack === "top" ? openTop() : garageBack === "admin" ? openAdmin("players") : openFriends(),
   respect: (d, e, el) => giveRespect(el), friends: () => openFriends(),
@@ -3925,7 +4293,10 @@ addEventListener("beforeunload", save);
 
 // ===================== СТАРТ =====================
 function startStage() {
-  setStage(plateHTML({ l1: "А", d: "777", l23: "АА", reg: "77", tier: 0 }), 0, L("Бланк номера"),
+  const country = S.set.plateCountry;
+  const plate = country === "ru" ? { l1: "А", d: "777", l23: "АА", reg: "77", tier: 0 }
+    : { country, d: "1234", l23: "AB", reg: FOREIGN_ALBUM[country].example, tier: 0 };
+  setStage(plateHTML(plate), 0, L("Бланк номера"),
     S.drawn === 0 ? L("Купи свой первый номер — тебя ждёт подарок! 🎁") : L("Купи бланк номера — повезёт, и выпадет «блатной»!"), 0);
   $("tier").classList.remove("in");
 }

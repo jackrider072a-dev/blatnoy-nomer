@@ -18,12 +18,12 @@ window.TG_BUILD = true; window.YM_ID = 114068034;
 })();
 </script>
 <noscript><div><img src="https://mc.yandex.ru/watch/114068034" style="position:absolute; left:-9999px;" alt=""></div></noscript>
-<link rel="stylesheet" href="style.css?v=202612071443">
-<link rel="stylesheet" href="admin.css?v=202612071443">
-<link rel="stylesheet" href="scrollbars.css?v=202612071443">
-<link rel="stylesheet" href="cars.css?v=202612071443">
-<link rel="stylesheet" href="ny.css?v=202612071443">
-<link rel="stylesheet" href="garage.css?v=202612071443">
+<link rel="stylesheet" href="style.css?v=202612122005">
+<link rel="stylesheet" href="admin.css?v=202612122005">
+<link rel="stylesheet" href="scrollbars.css?v=202612122005">
+<link rel="stylesheet" href="cars.css?v=202612122005">
+<link rel="stylesheet" href="ny.css?v=202612122005">
+<link rel="stylesheet" href="garage.css?v=202612122005">
 </head>
 <body>
 <div id="bg"></div>
@@ -65,20 +65,41 @@ window.TG_BUILD = true; window.YM_ID = 114068034;
         </button>
         <p id="tonAdsPending" class="tonads-status hidden" role="status">Ждём подтверждение от TON Ads. Можно продолжать играть.</p>
       </div>
-      <div class="stage" id="stage">
-        <div class="tier t0" id="tier">Бланк номера</div>
-        <div id="plateBox"></div>
-        <div class="note" id="note"></div>
-        <div class="pity"><div class="bar"><i id="pitybar"></i></div><small id="pitytxt"></small></div>
+      <div class="plate-console" id="plateConsole" data-country="ru">
+        <div class="plate-console-tools">
+          <div class="plate-country">
+            <span class="plate-country-flag" aria-hidden="true"></span>
+            <select id="plateCountry" aria-label="Страна номеров">
+              <option value="ru" data-i18n>Российские номера</option>
+              <option value="by" data-i18n>Белорусские номера</option>
+              <option value="ua" data-i18n>Украинские номера</option>
+            </select>
+          </div>
+          <button type="button" class="plate-chances" id="plateChances" data-act="catalog" data-p="basic">
+            <span class="plate-chart-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span data-i18n>Шансы</span>
+          </button>
+        </div>
+        <div class="stage" id="stage">
+          <div class="tier t0" id="tier">Бланк номера</div>
+          <div id="plateBox"></div>
+          <div class="note" id="note"></div>
+          <div class="pity"><small id="pitytxt"></small><div class="bar"><i id="pitybar"></i></div></div>
+        </div>
       </div>
       <div class="row" id="resolveRow" style="display:none">
         <button class="btn alt" data-act="sellPending" id="btnSell">Продать</button>
         <button class="btn green" data-act="keepPending" data-i18n>В гараж</button>
       </div>
+      <div id="primaryPack"></div>
       <div id="mergeBar" style="display:none"></div>
       <div class="goal" id="goal"></div>
       <div id="subs"></div>
       <div id="packs"></div>
+      <details class="odds plate-odds">
+        <summary><span data-i18n>Шансы выпадения</span><small data-i18n>Обычный бланк</small></summary>
+        <div id="odds"></div>
+      </details>
       <button class="btn star shopbtn" id="btnStarterOffer" data-act="starterOffer" type="button" style="display:none"></button>
       <button class="btn shop-banner" id="btnFeaturedShop" data-act="shop" type="button" hidden>
         <span class="shop-banner-icon" aria-hidden="true">🛒</span>
@@ -89,7 +110,6 @@ window.TG_BUILD = true; window.YM_ID = 114068034;
         <button class="btn alt" id="btnTaxi" data-act="taxi">🚕 Таксовать</button>
         <button class="btn star" id="btnShop" data-act="shop" style="display:none">⭐ Магазин</button>
       </div>
-      <details class="odds"><summary data-i18n>Шансы выпадения</summary><div id="odds"></div></details>
     </section>
 
     <section class="tab" id="tab-garage"></section>
@@ -123,17 +143,17 @@ window.TG_BUILD = true; window.YM_ID = 114068034;
     <div class="tk-choice" hidden><button type="button" data-choice="open">Посмотреть набор</button><button type="button" data-choice="skip">Играть дальше</button></div></div>
     <button class="tk-next" data-i18n>Дальше ▸</button><button class="tk-skip" data-i18n>Пропустить обучение</button></div></div>
 
-<script src="i18n.js?v=202612071443"></script>
-<script src="platform.js?v=202612071443"></script>
-<script src="bg-city.js?v=202612071443"></script>
-<script src="admin.js?v=202612071443"></script>
+<script src="i18n.js?v=202612122005"></script>
+<script src="platform.js?v=202612122005"></script>
+<script src="bg-city.js?v=202612122005"></script>
+<script src="admin.js?v=202612122005"></script>
 
-<script src="game.js?v=202612071443"></script>
-<script src="garage-fleet.js?v=202612071443"></script><script src="cars.js?v=202612071443"></script>
-<script src="garage.js?v=202612071443"></script>
+<script src="game.js?v=202612122005"></script>
+<script src="garage-fleet.js?v=202612122005"></script><script src="cars.js?v=202612122005"></script>
+<script src="garage.js?v=202612122005"></script>
 <script>GarageUI.mount();</script>
-<script src="garage-products.js?v=202612071443"></script><script src="garage-store.js?v=202612071443"></script>
-<script>GarageMarket.mount('shop.html?v=202612071443');</script>
-<script src="ny.js?v=202612071443"></script>
+<script src="garage-products.js?v=202612122005"></script><script src="garage-store.js?v=202612122005"></script>
+<script>GarageMarket.mount('shop.html?v=202612122005');</script>
+<script src="ny.js?v=202612122005"></script>
 </body>
 </html>
