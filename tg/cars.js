@@ -546,7 +546,7 @@ function renderCars() {
       ${idle ? `<p style="margin:0;color:#ff8a98">${L("🚫 Без номера стоят: {0}", idle)}</p>` : ""}
     </div>${carGoal(d)}
     <div class="dc-seg">${[["my", L("🚘 Мои тачки · {0}", d.cars.length + "/" + cap())], ["coll", L("🏆 Коллекция")]].map(([k, t]) => `<button class="${d.sub === k ? "on" : ""}" data-act="dcSub" data-v="${k}">${t}</button>`).join("")}</div>
-    ${tuning ? '<button type="button" class="btn alt dc-tuning-catalog-link" data-act="dcTuningCatalog"><span><b>Ателье</b><small>Все комплекты тюнинга</small></span><img src="tuning-art/cullinan-onyx.webp" alt=""><i>›</i></button>' : ''}
+    ${tuning ? '<button type="button" class="btn alt dc-tuning-catalog-link" data-act="dcTuningCatalog"><span><b>Ателье</b><small>Тюнинг для машин в гараже</small></span><img src="tuning-art/cullinan-onyx.webp" alt=""><i>›</i></button>' : ''}
     <div id="dcBody"></div>`;
   if (d.sub === "my") renderMy(); else renderColl();
 }
@@ -906,22 +906,26 @@ function previewTuning(look) {
 function openTuningCatalog() {
   if (!tuning) return;
   const owned = D().cars.filter(x => tuningKit(CK[x.k]));
-  const models = CARS.filter(c => tuningKit(c)).sort((a,b) => b.r - a.r);
-  openModal(`<section class="dc-tuning-catalog"><div class="dc-tuning-head"><div><span>Ателье${TUNING_DEMO ? " · Демо" : ""}</span><h2>Каталог тюнинга</h2></div>
+  const ownedKeys = new Set(owned.map(x => x.k));
+  const models = CARS.filter(c => ownedKeys.has(c.k)).sort((a,b) => b.r - a.r);
+  let openedFirst = false;
+  openModal(`<section class="dc-tuning-catalog"><div class="dc-tuning-head"><div><span>Ателье${TUNING_DEMO ? " · Демо" : ""}</span><h2>Доступный тюнинг</h2></div>
     <button type="button" class="btn alt sm" data-act="closeModal" aria-label="Закрыть">✕</button></div>
-    <p>${TUNING_DEMO ? "Цены тестовые. Монеты и звёзды не списываются." : "Купленный комплект подходит всем машинам этой модели. Повторная установка бесплатна."} Доход и зимний бонус сохраняются.</p>
-    ${[5,4,3,2,1,0].map(r => {
+    <p>${TUNING_DEMO ? "Цены тестовые. Монеты и звёзды не списываются." : "Показаны машины из твоего гаража и доступные для них обвесы. Купленный комплект подходит всем машинам этой модели."} Доход и зимний бонус сохраняются.</p>
+    ${models.length ? [5,4,3,2,1,0].map(r => {
       const group = models.filter(c => c.r === r);
       if (!group.length) return "";
-      return `<details ${r === 5 ? "open" : ""}><summary style="--rc:${RC[r].c}">${RC[r].n} · ${group.length}</summary>
+      const isOpen = !openedFirst;
+      openedFirst = true;
+      return `<details ${isOpen ? "open" : ""}><summary style="--rc:${RC[r].c}">${RC[r].n} · ${group.length}</summary>
       ${group.map(c => {
       const cars = owned.filter(x => x.k === c.k);
       return `<article style="--rc:${RC[c.r].c}"><h3>${escapeHTML(c.n)}</h3>
         <div class="dc-kit-grid">${tuning.options(c.k).map(kit =>
-          `<button type="button" ${cars.length === 1 ? `data-act="dcTune" data-id="${cars[0].id}" data-look="${kit.id}"` : "disabled"}><img loading="lazy" src="${tuningPhoto(c, kit)}" alt="">${escapeHTML(kit.title)}${kitTag(c,kit)}</button>`).join("")}</div>
-        ${cars.map(x => `<button type="button" class="btn alt sm" data-act="dcTune" data-id="${x.id}">Примерить${cars.length > 1 ? " · №" + x.id : ""} · ${escapeHTML(activeKit(c,x)?.title || "Заводской вид")}</button>`).join("") || "<small>Нужна эта машина в гараже</small>"}</article>`;
+          `<button type="button" data-act="dcTune" data-id="${cars[0].id}" data-look="${kit.id}"><img loading="lazy" src="${tuningPhoto(c, kit)}" alt="">${escapeHTML(kit.title)}${kitTag(c,kit)}</button>`).join("")}</div>
+        ${cars.map(x => `<button type="button" class="btn alt sm" data-act="dcTune" data-id="${x.id}">Примерить${cars.length > 1 ? " · №" + x.id : ""} · ${escapeHTML(activeKit(c,x)?.title || "Заводской вид")}</button>`).join("")}</article>`;
       }).join("")}</details>`;
-    }).join("")}</section>`);
+    }).join("") : `<div class="dc-empty">В гараже пока нет машин с доступным тюнингом.</div>`}</section>`);
   $("mbox").scrollTop = 0;
 }
 
