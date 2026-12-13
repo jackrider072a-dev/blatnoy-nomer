@@ -407,7 +407,7 @@ const TG_ADAPTER = (() => {
     buy: item => api("/api/invoice", { item }).then(j => !j || !j.link ? "noserver" :
       new Promise(res => { try { tg.openInvoice(j.link, st => res(st)); } catch (e) { res("failed"); } })),
     // оплаченные, но ещё не выданные покупки: [{ id, item }]; null — сервер недоступен
-    claim: (acked, adDelivery) => api("/api/claim", { delivery: "ack", acked, adDelivery, refVersion: 1, shopVersion: globalThis.GARAGE_PRODUCTS ? 2 : 0 }).then(j => j ? Object.assign(j.items || [], { ev: j.ev }) : null),   // ev — событие из админки (×доход/×удача)
+    claim: (acked, adDelivery) => api("/api/claim", { delivery: "ack", acked, adDelivery, tuningVersion: globalThis.CarTuning ? 1 : 0, refVersion: 1, shopVersion: globalThis.GARAGE_PRODUCTS ? 2 : 0 }).then(j => j ? Object.assign(j.items || [], { ev: j.ev, tuningOwned: j.tuningOwned }) : null),   // ev — событие из админки (×доход/×удача)
     ...storage
   };
 })();

@@ -1,7 +1,7 @@
 'use strict';
 
 // Дополнительные машины из каталога магазина. Цена в монетах используется для дохода.
-window.GARAGE_EXTRA_CARS = [
+if (!globalThis.document?.currentScript?.hasAttribute("data-demo-fleet") || TUNING_DEMO) window.GARAGE_EXTRA_CARS = [
   ["vaz2107","ВАЗ-2107",0,7000],
   ["sandero2","Renault Sandero II",0,8200],
   ["niva3d","Lada Niva Legend",0,9100],

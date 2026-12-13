@@ -67,7 +67,7 @@ const PARK = 0.15;                         // «Сдача в аренду»: +1
 // слияние: сколько номеров редкости t нужно на один номер редкости t+1. Чем выше, тем больше нужно — иначе цепочка слияний
 // умножает деньги быстрее, чем игрок успевает их тратить (из 81 обычного за 8 тыс. выходила легенда за 20 тыс.)
 const MERGE_NEED = [3, 5, 8, 12, 15];      // v5: слияние наверху «с потерей» (12 блатных дороже легенды) — легенды и суперлегенды снова редкость
-const TUNING_DEMO = !!window.CarTuning && (location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname))
+const TUNING_DEMO = !window.TG_BUILD && !!window.CarTuning && (location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname))
   && new URLSearchParams(location.search).get("demoTuning") === "1";
 const SAVE_KEY = TUNING_DEMO ? "blatnoy_tuning_demo_v1" : "blatnoy_nomer_v3";
 const DAILY = [200, 400, 700, 1200, 2000, 3500, "prem"];
@@ -2554,7 +2554,7 @@ document.addEventListener("click", e => {               // во время по�
   e.stopPropagation(); e.preventDefault();
 }, true);
 setInterval(() => {
-  if (Talk.cur) return;
+  if (TUNING_DEMO || Talk.cur) return;
   if (talkBusy()) { if (!TK.el.classList.contains("hidden")) tutHide(); return; }
   if (Talk.q.length) return dlgStart(Talk.q.shift());
   if (S.tut >= 0) return tutTick();
@@ -3290,13 +3290,16 @@ function claimPaid(tries, afterPay, adOnly = false) {
     tg ? (duringTutorial || adOnly ? "only" : "all") : undefined).then(items => {
     claimBusy = false;
     if (items && !Platform.direct) setEvent(items.ev);    // события из админки — только с сервера Telegram
+    if (tg && Array.isArray(items?.tuningOwned)) window.syncTuning?.(items.tuningOwned);
     const got = (items || []).filter(x => !S.paid.got.includes(x.id));
     if (got.length) {
       got.forEach(x => {
         if (S.paid.got.includes(x.id)) return;
         if ((x.id.startsWith("tonads_plate_") || x.id.startsWith("refstep_") && ["blat", "legend"].includes(x.item))
           && S.plates.length >= slots()) return;
-        if (x.item.startsWith("garage_")) {
+        if (x.item.startsWith("tune_")) {
+          if (!tg || !window.grantTuning?.(x.item)) return;
+        } else if (x.item.startsWith("garage_")) {
           if (typeof GarageMarket === "undefined" || !GarageMarket.grant(x)) return;
         } else shopGrant(x.item, x.id.startsWith("refstep_") ? "🤝 Награда за приглашённых друзей!" : GIFT_WHY(x.id));
         S.paid.got.push(x.id);
@@ -3560,7 +3563,7 @@ function profCardHTML(o, small) {
     ${!small && g ? `<div class="pstats"><span><b>${fmt(g.v)}</b>💰 ${L("гараж")}</span><span><b>${g.n}</b> ${L("номеров")}</span><span><b>${g.al}/${ALBUM_TOTAL}</b> ${L("альбом")}</span><span><b>👍 ${o.respect || 0}</b></span>${o.friends != null ? `<span><b>👥 ${o.friends}</b></span>` : ""}</div>` : ""}
   </div>`;
 }
-const myCard = small => profCardHTML({ name: myName(), prof: profOut(), lvl: S.lvl, g: garageSnap(), respect: refs.respect || 0, friends: null, mine: true }, small);
+const myCard = (small, g = garageSnap()) => profCardHTML({ name: myName(), prof: profOut(), lvl: S.lvl, g, respect: refs.respect || 0, friends: null, mine: true }, small);
 
 // ----- редактор профиля
 let pfDraft = null;

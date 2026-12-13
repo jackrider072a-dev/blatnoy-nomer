@@ -151,7 +151,6 @@ nav button em#carsDot{display:none}
 .dc-tuning-head span{display:block;margin-bottom:4px;color:var(--rc);font-size:12px;font-weight:800}
 .dc-tuning-head button{flex:0 0 auto;min-width:40px;min-height:36px}
 .dc-tuning-scene{padding:9px;border:1px solid color-mix(in srgb,var(--rc) 62%,var(--line));border-radius:14px;background:radial-gradient(ellipse at 50% 62%,color-mix(in srgb,var(--rc) 25%,#161e32),#131a2b 75%)}
-.dc-tuning-scene>img{display:block;width:100%;padding:8px 2px 2px;aspect-ratio:1.95;object-fit:contain;filter:drop-shadow(0 8px 8px #0009)}
 .dc-tuning-scene .dc-frame{cursor:default;margin-top:6px}
 .dc-tuning-view{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .dc-tuning-view button{min-height:36px}
@@ -416,3 +415,73 @@ nav button em#carsDot{display:none}
   .dco-drop-photo{transition:none}
   .dco-batch-door,.dco-batch-sweep{display:none}
 }
+
+.dc-tuning-switch{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;gap:6px;margin-top:12px}
+.dc-tuning-switch button{font-size:23px;line-height:1}
+.dc-tuning-switch select{min-width:0;border:1px solid #475778;border-radius:10px;background:#202b43;color:#eef3ff;padding:0 6px;font:inherit;font-weight:700;font-size:12px}
+
+/* Ателье */
+.btn.dc-tuning-catalog-link,.dc-act.dc-tuning-card{
+ display:flex;align-items:center;justify-content:space-between;width:100%;position:relative;
+ overflow:hidden;text-align:left;padding:10px 14px;border:1px solid #ab92ff;border-radius:14px;
+ background:linear-gradient(115deg,#211943 26%,#6b35be 61%,#263469 80%,#114762);
+ box-shadow:inset 0 0 18px #955eff66,0 3px 15px #793cff42;color:white
+}
+.dc-tuning-catalog-link:before,.dc-tuning-card:before,.dc-tuning-head span:before{
+ content:"";width:15px;height:20px;transform:skew(-20deg);display:inline-block;margin-right:9px;
+ background:repeating-linear-gradient(90deg,#72fcff 0 3px,transparent 3px 6px);
+ filter:drop-shadow(0 0 5px #32e4ff)
+}
+.btn.dc-tuning-catalog-link{height:76px;margin:8px 0 14px}
+.dc-tuning-catalog-link span{margin-right:auto;z-index:1}
+.dc-tuning-catalog-link b,.dc-tuning-card b{display:block;font-size:21px;font-weight:950;text-transform:uppercase;font-style:italic;letter-spacing:.04em}
+.dc-tuning-catalog-link small,.dc-act.dc-tuning-card span{color:#e7e1ff;font-size:11px;font-weight:650}
+.dc-tuning-catalog-link img{position:absolute;right:7%;width:43%;height:88%;object-fit:contain;filter:drop-shadow(0 5px 5px #080825)}
+.dc-tuning-catalog-link i{font:32px/1 Arial;color:#a4ffff}
+.dc-act.dc-tuning-card b{font-size:17px;margin-right:auto}
+.dc-tuning-card span{text-align:right}
+#mbox:has(>.dc-tuning),#mbox:has(>.dc-tuning-catalog){
+ --ice:#7af6ff;--violet:#bd9aff;--stars:#ffdb73;
+ background:linear-gradient(150deg,#221a40,#101327 50%,#12172b);
+ border:1px solid #7864b0;box-shadow:0 18px 70px #040515cc,0 0 22px #834eff38;padding:14px
+}
+.dc-tuning-head{align-items:center;margin:0 0 12px}
+.dc-tuning-head span{display:flex;align-items:center;text-transform:uppercase;color:var(--ice);font-size:11px;letter-spacing:.16em;font-weight:900}
+.dc-tuning-head span:before{height:11px;margin-left:2px}
+#mbox .dc-tuning-head h2{font-size:20px;margin:0;letter-spacing:-.4px}
+.dc-tuning-head .btn{width:36px;min-width:36px;border-radius:50%;padding:0;margin:0;background:#ffffff0c;border:1px solid #ffffff33}
+.dc-tuning-scene{padding:0;overflow:hidden;border-color:#66569c;background:#101128}
+.dc-runway{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 85%,#9981ff88,transparent 55%),linear-gradient(#090c20,#34245b 67%,#9167fc 68%,#211941 70%,#090c1f)}
+.dc-runway:before{content:"";position:absolute;inset:68% -50% -70%;background:linear-gradient(#a79aff55 1px,transparent 1px),linear-gradient(90deg,#a79aff55 1px,transparent 1px);background-size:9% 15%;transform-origin:top;transform:perspective(95px) rotateX(62deg)}
+.dc-lights:before,.dc-lights:after{content:"";position:absolute;top:7%;left:12%;width:3px;height:56%;background:#fceeff;transform:skew(-25deg);box-shadow:0 0 5px 2px #be52ff,0 0 25px 7px #941bff,13px 0 1px #cb8aff}
+.dc-lights:after{left:auto;right:12%;transform:skew(25deg);box-shadow:0 0 5px 2px #29deff,0 0 24px 7px #0aaeff,-13px 0 1px #71ecff}
+.dc-runway img{display:block;width:100%;aspect-ratio:2.1;object-fit:contain;position:relative;padding:6px 0;filter:drop-shadow(0 9px 5px #030215cc)}
+.dc-tuning-scene .dc-frame{margin:0 auto 7px}
+.dc-tuning-view{display:flex;flex-wrap:wrap;margin-top:10px}
+.dc-tuning-view button,.dc-kit-grid button{
+ flex:1 1 29%;min-width:0;cursor:pointer;padding:7px 3px;background:#1c2039;border:1px solid #393e60;
+ color:#f1eeff;line-height:1.2;font-family:inherit;font-size:12px;font-weight:700;border-radius:10px;overflow-wrap:anywhere
+}
+.dc-tuning-view button.on{background:linear-gradient(125deg,#543891,#322567);border-color:var(--violet);box-shadow:inset 0 0 12px #9761ff66,0 0 9px #a167ff40}
+.dc-tuning-view small,.dc-kit-grid button small{display:block;color:#a4b3d4;font-size:10px;margin-top:4px}
+.dc-tuning-view .dc-stars,.dc-kit-grid button .dc-stars{color:var(--stars);font-weight:900;font-size:12px;text-shadow:0 0 9px #ffae00a8}
+.dc-tuning-spec b{color:var(--ice)}
+#dcTuningApply{background:linear-gradient(107deg,#7250ec,#963de2);box-shadow:0 0 16px #914bff42;border:1px solid #c0a2ff;color:white}
+#dcTuningApply.dc-paid{color:#311900;background:linear-gradient(110deg,#ffac41,#ffe998 55%,#ffc04c);border-color:#fff2a5;box-shadow:0 0 16px #ffb22050;text-shadow:none}
+#dcTuningApply:disabled{background:#272940;color:#b9c3da;border-color:#454968;box-shadow:none;opacity:1}
+.dc-tuning-actions .btn{flex:1;font-size:12px;padding:9px 4px}
+.dc-tuning-catalog p{font-size:12px;line-height:1.45;margin-bottom:12px}
+.dc-tuning-catalog details{background:#12152a;border-color:#393456}
+.dc-tuning-catalog summary{background:linear-gradient(100deg,#332751,#1d213d);padding:13px}
+.dc-kit-grid{display:grid;gap:8px;margin:8px 0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.dc-kit-grid button:only-child{grid-column:1/-1}
+.dc-kit-grid button{background:radial-gradient(ellipse at 50% 38%,#543889,#191b36 72%);margin:0;opacity:1}
+.dc-kit-grid button:disabled{cursor:default}
+.dc-kit-grid button img{max-height:110px;filter:drop-shadow(0 4px 4px #07061c)}
+.dc-kit-grid button:enabled:hover,.dc-tuning-view button:hover{border-color:var(--ice)}
+.dc-tuning-catalog-link:hover,.dc-tuning-card:hover{filter:brightness(1.13)}
+.dc-tuning-view .dc-coins,.dc-kit-grid button .dc-coins{color:#66ffcd;font-size:12px;font-weight:900;text-shadow:0 0 9px #12efaca8}
+#dcTuningApply.dc-coin-pay:enabled{background:linear-gradient(110deg,#20ddac,#91ffdf,#37e7cb);border-color:#acffed;color:#03392c;box-shadow:0 0 16px #20ecb84d;text-shadow:none}
+#mbox>.dc-tuning-head span{color:#7af6ff}
+.dc-preview-note{font-size:13px;color:#cbd4e9;margin:10px 0}
+.pcar .dc-tuned-label{display:block;margin:4px auto;color:#7af6ff;font-size:13px;font-weight:800;text-shadow:0 0 9px #32dcff66}
