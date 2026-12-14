@@ -213,7 +213,7 @@ const pairK = (c, x, p) => p && p.ny && isWinter(c, x) ? NY_PAIR : p && p.tier =
 const carMult = (c, x, p) => PM[p.tier] * pairK(c, x, p) * (isWinter(c, x) ? WINTER : 1) * (clubActive() ? 1.15 : 1);
 function carInc(x) {
   const c = CK[x.k], p = x.pl != null && plateById(x.pl);
-  if (!p) return 0;
+  if (!c || !p) return 0;
   return c.base * carMult(c, x, p);
 }
 const carsInc = () => D().cars.reduce((a, x) => a + carInc(x), 0);
